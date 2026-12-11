@@ -28,6 +28,7 @@ import type {
 import type {
   ApiEditResponse,
   ApiQueryResponse,
+  ApiQueryResponseWithResult,
   QueryPage,
 } from 'types-mediawiki-response';
 
@@ -61,7 +62,7 @@ const DEFAULT_PARAMS: ApiRawParams = {
  * 当前请求作用域的取消信号存储
  *
  * 由调用方（如 runner）在执行任务前通过 run 注入 AbortSignal，
- * 供 {@link MoegirlApi} 的内部方法读取，用于手动停止时立即中断在飞的萌娘百科请求
+ * 供 {@link MoegirlApi} 的内部方法读取，用于手动停止时立即中断进行中的萌娘百科请求
  */
 export const abortSignalStorage = new AsyncLocalStorage<AbortSignal>();
 
@@ -110,7 +111,7 @@ function acquireThrottleSlot(signal?: AbortSignal): Promise<void> {
       throttleNextAvailable = Date.now() + interval;
     }
   });
-  // 链尾不因 rejection 断裂，保证后续请求仍可排队
+  // 链尾不会因 rejection 中断，保证后续请求仍可排队
   throttleChain = result.then(() => undefined, () => undefined);
   return result;
 }
@@ -156,10 +157,29 @@ export interface RequestErrorDetail {
   timeout: number;
 }
 
+/**
+ * API 返回的结构化错误
+ *
+ * MediaWiki 的 `error.info` 是给人看的自然语言描述（如 "Invalid CSRF token."），
+ * 不含错误码；重试判断与 token 刷新必须依据 `error.code`（如 "badtoken"）精确匹配。
+ */
+class MoegirlApiError extends Error {
+  /**
+   * @param code MediaWiki 错误码
+   * @param message 错误信息（`error.info`，缺失时回退为错误码）
+   */
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = 'MoegirlApiError';
+  }
+}
+
 /** 结构化的萌娘百科 API 请求错误 */
 export class MoegirlRequestError extends Error {
   /** 请求/响应详情 */
   readonly detail: RequestErrorDetail;
+  /** MediaWiki 错误码（如 badtoken）；非 API 错误（网络、超时、解析失败等）时为 undefined */
+  readonly code?: string;
 
   /**
    * @param error 原始错误
@@ -177,6 +197,7 @@ export class MoegirlRequestError extends Error {
     super(parts.join('，'), { cause: error });
     this.name = 'MoegirlRequestError';
     this.detail = detail;
+    this.code = error instanceof MoegirlApiError ? error.code : undefined;
   }
 }
 
@@ -225,7 +246,7 @@ export class MoegirlApi {
    * @param title 页面标题
    */
   async getPageSource(title: string): Promise<string> {
-    const res = await this.post<ApiQueryResponse>({
+    const res = await this.post<ApiQueryResponseWithResult>({
       action: 'query',
       prop: 'revisions',
       titles: title,
@@ -271,7 +292,7 @@ export class MoegirlApi {
         ...(cmcontinue ? { cmcontinue } : {}),
       } satisfies QueryRequest<never, 'categorymembers'>);
       cmcontinue = response.continue?.cmcontinue || false;
-      members.push(...(response.query.categorymembers ?? []) as unknown as T[]);
+      members.push(...(response.query?.categorymembers ?? []) as unknown as T[]);
     } while (cmcontinue);
     return members;
   }
@@ -293,7 +314,7 @@ export class MoegirlApi {
         ...extraParams,
       } satisfies QueryRequest<never, 'allpages'>);
       apcontinue = allPages.continue?.apcontinue || false;
-      for (const page of allPages.query.allpages ?? []) {
+      for (const page of allPages.query?.allpages ?? []) {
         pageList.add(page.title);
       }
     } while (apcontinue);
@@ -307,7 +328,7 @@ export class MoegirlApi {
       return cached;
     }
     try {
-      const data = await this.get<ApiQueryResponse>({
+      const data = await this.get<ApiQueryResponseWithResult>({
         action: 'query',
         meta: 'tokens',
         type: tokenType,
@@ -334,9 +355,8 @@ export class MoegirlApi {
     try {
       return await this.post<T>({ ...params, token }, options);
     } catch (error) {
-      const msg = (error as Error).message ?? '';
-      // 自动处理 badtoken 刷新
-      if (msg.includes('badtoken')) {
+      // 自动处理 badtoken 刷新：按错误码判断，错误信息是 "Invalid CSRF token." 之类的描述，不含错误码
+      if (error instanceof MoegirlRequestError && error.code === 'badtoken') {
         this.tokens.delete(tokenType);
         token = await this.getToken(tokenType);
         return this.post<T>({ ...params, token }, options);
@@ -385,10 +405,9 @@ export class MoegirlApi {
     this.tokens.clear();
   }
 
-  /** 判断错误是否可重试 */
+  /** 判断错误是否可重试（仅按 MediaWiki 错误码判断，网络错误与超时默认可重试） */
   private isRetryable(error: Error): boolean {
-    const msg = error.message ?? '';
-    return !NON_RETRYABLE_ERRORS.some((code) => msg.includes(code));
+    return !(error instanceof MoegirlApiError && NON_RETRYABLE_ERRORS.includes(error.code));
   }
 
   /**
@@ -398,7 +417,7 @@ export class MoegirlApi {
    * - 参数序列化（数组用 | 拼接）
    * - User-Agent 设置
    * - 请求超时（默认从应用设置读取，可通过 options.timeout 覆盖）
-   * - 任务取消信号中断（手动停止时立即打断在飞请求，且不再重试）
+   * - 任务取消信号中断（手动停止时立即打断进行中的请求，且不再重试）
    * - 重试逻辑（根据设置中的 retryCount 和 retryInterval）
    * - 错误解析
    * - 失败时抛出 {@link MoegirlRequestError}
@@ -460,7 +479,7 @@ export class MoegirlApi {
       lastResponseBody = undefined;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
-      // 任务取消信号触发时立即中断本次在飞请求
+      // 任务取消信号触发时立即中断本次进行中的请求
       const onTaskAbort = () => controller.abort();
       taskSignal?.addEventListener('abort', onTaskAbort, { once: true });
       try {
@@ -485,7 +504,8 @@ export class MoegirlApi {
         if (data?.error) {
           lastStatus = res.status;
           lastResponseBody = body;
-          throw new Error(data.error.info || data.error.code);
+          const code = typeof data.error.code === 'string' ? data.error.code : 'unknown';
+          throw new MoegirlApiError(code, data.error.info || code);
         }
         return data as T;
       } catch (error) {
