@@ -73,6 +73,10 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// Windows 下的表单和日志界面使用软件渲染，减少窗口销毁后 GPU 进程长期保留的内存。
+// 此设置必须在 app ready 前生效。
+if (process.platform === 'win32') { app.disableHardwareAcceleration(); }
+
 /** 向当前渲染窗口发送带有共享载荷类型的 IPC 事件 */
 function sendToRenderer<C extends IpcEventChannel>(channel: C, ...args: IpcEventMap[C]): void {
   getMainWindow()?.webContents.send(channel, ...args);
