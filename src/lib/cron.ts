@@ -1,11 +1,11 @@
-import { humanizeCronInChinese } from 'cron-chinese';
-import { Cron } from 'croner';
+import { humanizeCronInChinese } from "cron-chinese";
+import { Cron } from "croner";
 
 /**
  * 安全地将 cron 表达式转为中文可读文本
  * @param fallback - 解析失败时的回退文本，默认 '未设置'
  */
-export function formatCron(cron: string, fallback = '未设置'): string {
+export function formatCron(cron: string, fallback = "未设置"): string {
   try {
     return humanizeCronInChinese(cron);
   } catch {

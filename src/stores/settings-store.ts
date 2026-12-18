@@ -1,8 +1,8 @@
-import { create } from 'zustand';
-import { persist, type PersistStorage } from 'zustand/middleware';
-import { pick } from 'es-toolkit';
-import type { SettingsData } from '@shared/types';
-import { createDefaultSettings } from '@shared/settings';
+import { create } from "zustand";
+import { persist, type PersistStorage } from "zustand/middleware";
+import { pick } from "es-toolkit";
+import type { SettingsData } from "@shared/types";
+import { createDefaultSettings } from "@shared/settings";
 
 /** 渲染进程初始设置，与主进程 electron-store 共用同一默认值工厂 */
 const DEFAULT_SETTINGS = createDefaultSettings(__APP_VERSION__);
@@ -21,14 +21,14 @@ type SettingsStore = SettingsData & SettingsSetters;
 /** 持久化存储适配器，让 persist 支持 electron-store 的持久化存储 */
 const ipcStorage: PersistStorage<SettingsData> = {
   getItem: async () => {
-    const data = await window.ipcRenderer.invoke('settings:get');
+    const data = await window.ipcRenderer.invoke("settings:get");
     if (!data) {
       return null;
     }
     return { state: data, version: 0 };
   },
   setItem: async (_name, value) => {
-    await window.ipcRenderer.invoke('settings:patch', value.state);
+    await window.ipcRenderer.invoke("settings:patch", value.state);
   },
   // 暂无清空设置功能，保留空方法用于满足接口
   removeItem: () => {},
@@ -64,7 +64,7 @@ export const useSettingsStore = create<SettingsStore>()(
       ...createSetters(set),
     }),
     {
-      name: 'bearbot-settings',
+      name: "bearbot-settings",
       storage: ipcStorage,
       // 仅持久化数据字段（排除 setter），字段键名由默认值对象派生
       partialize: (state): SettingsData => pick(state, SETTING_KEYS),

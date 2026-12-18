@@ -6,11 +6,11 @@
 
 ## 1. 域名与端点
 
-| 用途 | 域名 | 说明 |
-| --- | --- | --- |
-| 主站（默认） | `mzh.moegirl.org.cn` | 设置项 `moegirlDomain` 默认值 |
-| 主站镜像 | `zh.moegirl.org.cn` | 可在设置中切换 |
-| 共享站 | `commons.moegirl.org.cn` | 图片等共享资源，由 `commonsApi` 固定使用 |
+| 用途         | 域名                     | 说明                                     |
+| ------------ | ------------------------ | ---------------------------------------- |
+| 主站（默认） | `mzh.moegirl.org.cn`     | 设置项 `moegirlDomain` 默认值            |
+| 主站镜像     | `zh.moegirl.org.cn`      | 可在设置中切换                           |
+| 共享站       | `commons.moegirl.org.cn` | 图片等共享资源，由 `commonsApi` 固定使用 |
 
 端点统一为 `https://${host}/api.php`。
 
@@ -20,13 +20,13 @@
 
 ### 2.1 常用方法
 
-| 方法 | 说明 |
-| --- | --- |
-| `api.get(params)` | GET 请求 |
-| `api.post(params)` | POST 请求（任务中最常用） |
-| `api.postWithToken(tokenType, params)` | 先取 token 再 POST；自动处理 `badtoken` 刷新。编辑等写操作必须用此方法 |
-| `api.getToken(tokenType)` | 取 token（带缓存）；失效时由 `postWithToken` 自动刷新 |
-| `api.fetchCategoryMembers(category, extraParams?)` | 获取分类的全部成员，自动处理 `cmcontinue` 分页 |
+| 方法                                               | 说明                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| `api.get(params)`                                  | GET 请求                                                               |
+| `api.post(params)`                                 | POST 请求（任务中最常用）                                              |
+| `api.postWithToken(tokenType, params)`             | 先取 token 再 POST；自动处理 `badtoken` 刷新。编辑等写操作必须用此方法 |
+| `api.getToken(tokenType)`                          | 取 token（带缓存）；失效时由 `postWithToken` 自动刷新                  |
+| `api.fetchCategoryMembers(category, extraParams?)` | 获取分类的全部成员，自动处理 `cmcontinue` 分页                         |
 
 ### 2.2 请求机制（`request`，`moegirl.ts:142`）
 
@@ -45,21 +45,21 @@
 发起请求时给参数对象加 `satisfies`，模块选择器（`prop`/`list`/`meta`/`generator`）、参数名前缀、枚举取值与必填项都会在编译期检查：
 
 ```ts
-import type { ActionRequest, ClientToken, QueryRequest } from 'types-mediawiki-params';
+import type { ActionRequest, ClientToken, QueryRequest } from "types-mediawiki-params";
 
 const res = await api.post({
-  action: 'query',
-  prop: 'revisions',
-  titles: ['页面A', '页面B'],
-  rvprop: ['content', 'timestamp'],
-} satisfies QueryRequest<'revisions'>);
+  action: "query",
+  prop: "revisions",
+  titles: ["页面A", "页面B"],
+  rvprop: ["content", "timestamp"],
+} satisfies QueryRequest<"revisions">);
 
 // 写操作：token 由 postWithToken 注入，ClientToken 会把 token 参数自动变为可选
-await api.postWithToken('csrf', {
-  action: 'edit',
-  title: '页面A',
-  text: '新内容',
-  summary: '编辑摘要',
+await api.postWithToken("csrf", {
+  action: "edit",
+  title: "页面A",
+  text: "新内容",
+  summary: "编辑摘要",
   bot: true,
 } satisfies ClientToken<ActionRequest>);
 ```
@@ -68,12 +68,12 @@ await api.postWithToken('csrf', {
 
 ```ts
 const res = await api.post({
-  action: 'query',
-  prop: 'links',
-  generator: 'categorymembers',
-  gcmtitle: 'Category:分类名',
-  gcmlimit: 'max',
-} satisfies QueryRequest<'links', 'categorymembers', never, 'categorymembers'>);
+  action: "query",
+  prop: "links",
+  generator: "categorymembers",
+  gcmtitle: "Category:分类名",
+  gcmlimit: "max",
+} satisfies QueryRequest<"links", "categorymembers", never, "categorymembers">);
 ```
 
 注意：使用 `satisfies` 校验时，多值参数须用**数组**（`cmnamespace: [10, 14]`），不能用 `|` 拼接的字符串（该形式仅适用于字符串版请求类型的模块选择器）；续传参数使用条件展开，不要传 `false` 占位：
@@ -87,13 +87,13 @@ const res = await api.post({
 写操作用 `postWithToken('csrf', ...)`，token 由其自动获取与刷新（见 2.1）。本项目任务均为全量重写报告页：
 
 ```ts
-const res = await api.postWithToken('csrf', {
-  action: 'edit',
+const res = await api.postWithToken("csrf", {
+  action: "edit",
   title: pageName,
-  text,                 // 新页面 wikitext 全量
-  summary: '自动更新列表',
-  bot: true,            // 标记为机器人编辑
-  tags: 'Bot',          // 应用 Bot 标签
+  text, // 新页面 wikitext 全量
+  summary: "自动更新列表",
+  bot: true, // 标记为机器人编辑
+  tags: "Bot", // 应用 Bot 标签
 } satisfies ClientToken<ActionRequest>);
 if (res.edit?.nochange) {
   // 页面内容与现版本一致，未产生新版本
@@ -102,13 +102,13 @@ if (res.edit?.nochange) {
 
 ## 4. 命名空间
 
-| 编号 | 名称 | 说明 |
-| --- | --- | --- |
-| 0 | 主 | 普通条目 |
-| 2 | User | 用户页 |
-| 4 | 萌娘百科 | 项目命名空间（如"萌娘百科:xxx"报告页） |
-| 10 | Template | 模板 |
-| 14 | Category | 分类 |
+| 编号 | 名称     | 说明                                   |
+| ---- | -------- | -------------------------------------- |
+| 0    | 主       | 普通条目                               |
+| 2    | User     | 用户页                                 |
+| 4    | 萌娘百科 | 项目命名空间（如"萌娘百科:xxx"报告页） |
+| 10   | Template | 模板                                   |
+| 14   | Category | 分类                                   |
 
 判断页面类型常用 `page.ns`：`ns === 14` 为子分类，`ns === 10` 为模板。
 
@@ -121,12 +121,12 @@ const pageList = new Set<string>();
 let apcontinue: string | undefined;
 do {
   const res = await api.post({
-    action: 'query',
-    list: 'allpages',
-    aplimit: 'max',
+    action: "query",
+    list: "allpages",
+    aplimit: "max",
     // 续传参数只在翻页时携带
     ...(apcontinue ? { apcontinue } : {}),
-  } satisfies QueryRequest<never, 'allpages'>);
+  } satisfies QueryRequest<never, "allpages">);
   apcontinue = res.continue?.apcontinue;
   for (const page of res.query.allpages) pageList.add(page.title);
 } while (apcontinue);
@@ -157,13 +157,13 @@ do {
 
 任务函数签名 `TaskHandler = (ctx: TaskContext) => Promise<void>`（`electron/services/tasks/types.ts`），`ctx` 提供：
 
-| 字段 | 说明 |
-| --- | --- |
-| `api` | 主站 `MoegirlApi` 实例 |
-| `commonsApi` | 共享站 `MoegirlApi` 实例（固定 `commons.moegirl.org.cn`） |
-| `logger` | 日志接口（`log/info/warn/error`，支持 `[[内链]]`、`'''加粗'''`、`''斜体''` wikitext） |
-| `params` | 任务参数（`Record<string, number|string>`，已合并注册表默认值） |
-| `signal` | 取消信号，循环中调用 `signal.throwIfAborted()` |
-| `sleep(ms)` | 可取消延时，被取消时抛 `AbortError`；替代不可中断的 `setTimeout` |
+| 字段         | 说明                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `api`        | 主站 `MoegirlApi` 实例                                                                |
+| `commonsApi` | 共享站 `MoegirlApi` 实例（固定 `commons.moegirl.org.cn`）                             |
+| `logger`     | 日志接口（`log/info/warn/error`，支持 `[[内链]]`、`'''加粗'''`、`''斜体''` wikitext） |
+| `params`     | 任务参数（`Record<string, number                                                      | string>`，已合并注册表默认值） |
+| `signal`     | 取消信号，循环中调用 `signal.throwIfAborted()`                                        |
+| `sleep(ms)`  | 可取消延时，被取消时抛 `AbortError`；替代不可中断的 `setTimeout`                      |
 
 新增任务：在 `electron/tasks/` 创建文件导出 `TaskHandler`，并在 `electron/services/tasks/registry.ts` 的 `TASK_REGISTRY` 注册元数据（含 `params` 字段定义）。

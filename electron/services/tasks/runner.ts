@@ -1,11 +1,16 @@
-import { Notification } from 'electron';
-import { setTimeout as sleep } from 'node:timers/promises';
-import type { TaskRunRecord, TaskParamField, TaskParamValues, TaskRunResult } from '@shared/types';
-import { getAllSettings, addTaskRun, getTaskConfig } from '../store';
-import { checkLoginAccount, getApis, getDefaultAccount, createTaskUser } from '../accounts';
-import { TASK_REGISTRY } from './registry';
-import { MoegirlRequestError, abortSignalStorage, loggerStorage, type RequestErrorDetail } from '../moegirl';
-import type { TaskContext, TaskRunCallbacks } from './types';
+import { Notification } from "electron";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { TaskRunRecord, TaskParamField, TaskParamValues, TaskRunResult } from "@shared/types";
+import { getAllSettings, addTaskRun, getTaskConfig } from "../store";
+import { checkLoginAccount, getApis, getDefaultAccount, createTaskUser } from "../accounts";
+import { TASK_REGISTRY } from "./registry";
+import {
+  MoegirlRequestError,
+  abortSignalStorage,
+  loggerStorage,
+  type RequestErrorDetail,
+} from "../moegirl";
+import type { TaskContext, TaskRunCallbacks } from "./types";
 
 /** 正在执行中的任务 key -> 取消控制器映射，用于防重入检查与手动停止 */
 const abortControllers = new Map<string, AbortController>();
@@ -35,8 +40,8 @@ function notifyTaskResult(taskName: string, success: boolean, errorMsg?: string)
   }
   const body = success
     ? `【${taskName}】执行完成`
-    : `【${taskName}】执行失败：${errorMsg ?? '未知错误'}`;
-  new Notification({ title: success ? '任务执行成功' : '任务执行失败', body }).show();
+    : `【${taskName}】执行失败：${errorMsg ?? "未知错误"}`;
+  new Notification({ title: success ? "任务执行成功" : "任务执行失败", body }).show();
 }
 
 /** 将请求错误详情格式化为可读的多行文本，供日志记录 */
@@ -44,7 +49,7 @@ export function formatRequestErrorDetail(detail: RequestErrorDetail): string {
   const lines: string[] = [`请求：${detail.method}`];
   const entries = Object.entries(detail.requestParams);
   if (entries.length > 0) {
-    lines.push('参数：');
+    lines.push("参数：");
     for (const [key, value] of entries) {
       lines.push(`  ${key}=${value}`);
     }
@@ -53,10 +58,10 @@ export function formatRequestErrorDetail(detail: RequestErrorDetail): string {
     lines.push(`响应：HTTP ${detail.status}`);
   }
   if (detail.responseBody !== undefined) {
-    lines.push('响应体：');
+    lines.push("响应体：");
     lines.push(detail.responseBody);
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 /**
@@ -82,25 +87,29 @@ export function resolveParams(
     const raw = userValues?.[field.key];
     let value: number | string | string[] | undefined;
     /** 是否多值：multi-string 或 multi-select，值为 string[] */
-    const isMulti = field.type === 'multi-string' || field.type === 'multi-select';
+    const isMulti = field.type === "multi-string" || field.type === "multi-select";
     // 解析用户输入为有效值，无效时保持 undefined 由后续统一回退默认值
     if (isMulti) {
       // 多值字段：过滤空项，为空则视为未输入
       const arr = Array.isArray(raw) ? raw.filter(Boolean) : [];
       value = arr.length > 0 ? arr : undefined;
-    } else if (field.type === 'number') {
+    } else if (field.type === "number") {
       // number 字段：转为数字，NaN 或未输入视为无效
-      const num = raw !== undefined && raw !== '' ? Number(raw) : NaN;
+      const num = raw !== undefined && raw !== "" ? Number(raw) : NaN;
       value = Number.isNaN(num) ? undefined : num;
-    } else if (typeof raw === 'number') {
+    } else if (typeof raw === "number") {
       value = String(raw);
-    } else if (typeof raw === 'string' && raw !== '') {
+    } else if (typeof raw === "string" && raw !== "") {
       value = raw;
     }
     // select 字段：过滤不在可选项中的值，避免注册表变更后旧配置失效
-    if ((field.type === 'select' || field.type === 'multi-select') && field.options && value !== undefined) {
+    if (
+      (field.type === "select" || field.type === "multi-select") &&
+      field.options &&
+      value !== undefined
+    ) {
       const validValues = new Set(field.options.map((o) => o.value));
-      if (field.type === 'multi-select') {
+      if (field.type === "multi-select") {
         const filtered = (value as string[]).filter((v) => validValues.has(v));
         value = filtered.length > 0 ? filtered : undefined;
       } else if (!validValues.has(value as string)) {
@@ -147,16 +156,16 @@ async function executeTask(
   const config = getTaskConfig(taskKey);
   const accountId = config?.accountId ?? getDefaultAccount()?.id;
   if (!accountId) {
-    return { success: false, error: '未登录' };
+    return { success: false, error: "未登录" };
   }
   const apis = getApis(accountId);
   if (!apis) {
-    return { success: false, error: '账号不存在' };
+    return { success: false, error: "账号不存在" };
   }
   // 未登录时静默跳过
   const loginStatus = await checkLoginAccount(accountId);
   if (!loginStatus) {
-    return { success: false, error: '账号未登录' };
+    return { success: false, error: "账号未登录" };
   }
 
   const entry = TASK_REGISTRY[taskKey];
@@ -164,7 +173,7 @@ async function executeTask(
 
   if (!handler) {
     const msg = `未知任务：${taskKey}`;
-    sendLog({ level: 'ERROR', taskKey, message: msg });
+    sendLog({ level: "ERROR", taskKey, message: msg });
     return { success: false, error: msg };
   }
 
@@ -172,7 +181,12 @@ async function executeTask(
   const controller = new AbortController();
   abortControllers.set(taskKey, controller);
   sendStatus({ taskKey, running: true });
-  sendLog({ level: 'INFO', taskKey, message: `开始执行任务【${entry.defaultName}】`, system: true });
+  sendLog({
+    level: "INFO",
+    taskKey,
+    message: `开始执行任务【${entry.defaultName}】`,
+    system: true,
+  });
 
   const { api, commonsApi } = apis;
   /** 要注入到任务处理函数内部的上下文 */
@@ -180,10 +194,10 @@ async function executeTask(
     api,
     commonsApi,
     logger: {
-      log: (message, detail) => sendLog({ level: 'INFO', taskKey, message, detail }),
-      info: (message, detail) => sendLog({ level: 'INFO', taskKey, message, detail }),
-      warn: (message, detail) => sendLog({ level: 'WARN', taskKey, message, detail }),
-      error: (message, detail) => sendLog({ level: 'ERROR', taskKey, message, detail }),
+      log: (message, detail) => sendLog({ level: "INFO", taskKey, message, detail }),
+      info: (message, detail) => sendLog({ level: "INFO", taskKey, message, detail }),
+      warn: (message, detail) => sendLog({ level: "WARN", taskKey, message, detail }),
+      error: (message, detail) => sendLog({ level: "ERROR", taskKey, message, detail }),
     },
     user: createTaskUser(api, loginStatus.username, loginStatus.userId),
     // 合并优先级：webhook 请求覆盖值 > 用户保存配置 > 注册表默认值（由 resolveParams 统一回退）
@@ -205,21 +219,27 @@ async function executeTask(
       loggerStorage.run(ctx.logger, () => handler(ctx)),
     );
     success = true;
-    sendLog({ level: 'INFO', taskKey, message: `【${entry.defaultName}】执行完成`, system: true });
+    sendLog({ level: "INFO", taskKey, message: `【${entry.defaultName}】执行完成`, system: true });
     return { success: true };
   } catch (e) {
     // 以取消信号是否触发来判断是手动停止还是任务抛出错误
     if (controller.signal.aborted) {
       aborted = true;
-      errorMsg = '任务被手动停止';
-      sendLog({ level: 'WARN', taskKey, message: `【${entry.defaultName}】已手动停止`, system: true });
+      errorMsg = "任务被手动停止";
+      sendLog({
+        level: "WARN",
+        taskKey,
+        message: `【${entry.defaultName}】已手动停止`,
+        system: true,
+      });
     } else {
       const err = e as Error;
       errorMsg = err?.message ?? String(e);
       // API 请求失败时携带请求/响应详情，持久化到日志文件并在界面可折叠查看
-      const detail = err instanceof MoegirlRequestError ? formatRequestErrorDetail(err.detail) : undefined;
+      const detail =
+        err instanceof MoegirlRequestError ? formatRequestErrorDetail(err.detail) : undefined;
       sendLog({
-        level: 'ERROR',
+        level: "ERROR",
         taskKey,
         message: `【${entry.defaultName}】执行失败：${errorMsg}`,
         system: true,
@@ -267,8 +287,8 @@ export async function runTask(
 
   // 必须在首次异步等待前抢占执行权，否则并发触发可能同时通过登录检查并重复执行任务
   if (taskLocks.has(taskKey)) {
-    const msg = '任务正在执行中，已忽略本次触发';
-    sendLog({ level: 'WARN', taskKey, message: msg });
+    const msg = "任务正在执行中，已忽略本次触发";
+    sendLog({ level: "WARN", taskKey, message: msg });
     return { success: false, error: msg };
   }
   taskLocks.add(taskKey);

@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
 /**
  * 背景透明度拖拽草稿（内存态，不持久化）

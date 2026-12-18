@@ -10,10 +10,10 @@
  * - 启动时从 electron-store 加载 taskConfigs
  * - 每次 taskConfigs 变更时自动写入 electron-store
  */
-import { create } from 'zustand';
-import type { TaskDefinition, TaskConfig, TaskParamValues } from '@shared/types';
-import type { TaskInfo } from '@/lib/types';
-import { isCronValid } from '@/lib/cron';
+import { create } from "zustand";
+import type { TaskDefinition, TaskConfig, TaskParamValues } from "@shared/types";
+import type { TaskInfo } from "@/lib/types";
+import { isCronValid } from "@/lib/cron";
 
 /** 合并定义和配置，生成 UI 展示用的 TaskInfo */
 export function buildTaskList(
@@ -31,7 +31,7 @@ export function buildTaskList(
     if (!def) {
       continue;
     }
-    const config = configs[key] ?? { cron: '', enabled: false };
+    const config = configs[key] ?? { cron: "", enabled: false };
     result.push({
       taskKey: def.taskKey,
       name: config.overrides?.name || def.defaultName,
@@ -69,7 +69,10 @@ interface TaskStore {
   /** 更新任务的 cron 表达式 */
   updateTaskCron: (taskKey: string, cron: string) => void;
   /** 更新任务的显示设置（名称、描述覆盖） */
-  updateTaskOverrides: (taskKey: string, overrides: { name?: string; description?: string }) => void;
+  updateTaskOverrides: (
+    taskKey: string,
+    overrides: { name?: string; description?: string },
+  ) => void;
   /** 更新任务绑定的执行账号 */
   updateTaskAccount: (taskKey: string, accountId: string | undefined) => void;
   /** 更新任务的 Webhook 触发开关 */
@@ -85,11 +88,11 @@ interface TaskStore {
 /** 持久化 taskConfigs 到 electron-store */
 async function persistConfigs(configs: Record<string, TaskConfig>, order: string[]): Promise<void> {
   // order 与 configs 结构化分离存储，避免在配置表中混入保留键
-  await window.ipcRenderer.invoke('task-config:set', { order, configs });
+  await window.ipcRenderer.invoke("task-config:set", { order, configs });
 }
 
 /** 空配置：任务从未配置过时作为补丁基准 */
-const EMPTY_CONFIG: TaskConfig = { cron: '', enabled: false };
+const EMPTY_CONFIG: TaskConfig = { cron: "", enabled: false };
 
 /** 任务状态 store */
 export const useTaskStore = create<TaskStore>((set, get) => {
@@ -129,9 +132,9 @@ export const useTaskStore = create<TaskStore>((set, get) => {
 
     loadConfigs: async () => {
       // 从主进程获取任务定义
-      const definitions = await window.ipcRenderer.invoke('task:definitions');
+      const definitions = await window.ipcRenderer.invoke("task:definitions");
       // 从 electron-store 加载用户配置（order 与 configs 分离存储，无需结构性断言）
-      const stored = await window.ipcRenderer.invoke('task-config:get');
+      const stored = await window.ipcRenderer.invoke("task-config:get");
       const { order, configs } = stored;
       // 使用存储的排序，缺失的 key 追加到末尾
       const defaultOrder = definitions.map((d) => d.taskKey);

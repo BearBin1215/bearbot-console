@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron';
+import type { WebContents } from "electron";
 
 /**
  * 在开发者工具打开时注入自定义等宽字体样式。
@@ -6,7 +6,7 @@ import type { WebContents } from 'electron';
  * 将开发者工具的等宽字体改为 Consolas / Jetbrains Mono。
  */
 export function setupDevToolsFont(webContents: WebContents): void {
-  webContents.on('devtools-opened', () => {
+  webContents.on("devtools-opened", () => {
     const css = `
       :root {
         --sys-color-base: var(--ref-palette-neutral100);
@@ -29,7 +29,7 @@ export function setupDevToolsFont(webContents: WebContents): void {
     if (devTools) {
       devTools.executeJavaScript(`
         const overriddenStyle = document.createElement('style');
-        overriddenStyle.innerHTML = '${css.replaceAll('\n', ' ')}';
+        overriddenStyle.innerHTML = '${css.replaceAll("\n", " ")}';
         document.body.append(overriddenStyle);
         document.querySelectorAll('.platform-windows').forEach(el => el.classList.remove('platform-windows'));
         addStyleToAutoComplete();

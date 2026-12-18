@@ -13,11 +13,11 @@
  * 检查为异步触发、不阻塞启动：主进程在 IPC handler 中按需调用，
  * 渲染进程在任务配置与执行记录加载完成后主动查询。
  */
-import { Cron } from 'croner';
-import { getAllTaskRuns, getLastAliveAt, getTaskConfigStore } from '../store';
-import { TASK_REGISTRY } from './registry';
-import { getRunningTasks } from './runner';
-import type { MissedTaskInfo } from '@shared/types';
+import { Cron } from "croner";
+import { getAllTaskRuns, getLastAliveAt, getTaskConfigStore } from "../store";
+import { TASK_REGISTRY } from "./registry";
+import { getRunningTasks } from "./runner";
+import type { MissedTaskInfo } from "@shared/types";
 
 /** 容差：预期触发时间距 now 不足此值时视为可能正在被调度器触发，不报错过（毫秒） */
 const JUST_NOW_TOLERANCE = 60 * 1000;

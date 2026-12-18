@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { Tooltip } from 'antd';
-import { QuestionCircleOutlined } from '@ant-design/icons';
+import type { ReactNode } from "react";
+import { Tooltip } from "antd";
+import { QuestionCircleOutlined } from "@ant-design/icons";
 
 interface SettingItemProps {
   /** 设置名称 */
@@ -14,18 +14,16 @@ interface SettingItemProps {
 /** 设置项目 */
 export default function SettingItem({ label, tooltip, children }: SettingItemProps) {
   return (
-    <div className='flex items-center'>
-      <div className='flex flex-[1_1] items-center gap-1'>
+    <div className="flex items-center">
+      <div className="flex flex-[1_1] items-center gap-1">
         {label}
         {tooltip && (
           <Tooltip title={tooltip}>
-            <QuestionCircleOutlined className='text-gray-400' />
+            <QuestionCircleOutlined className="text-gray-400" />
           </Tooltip>
         )}
       </div>
-      <div className='flex-[0_0_240px] flex justify-end'>
-        {children}
-      </div>
+      <div className="flex-[0_0_240px] flex justify-end">{children}</div>
     </div>
   );
 }
