@@ -15,11 +15,16 @@
  * - 设置：{@link setDefaultAccount}
  * - 任务上下文：{@link createTaskUser} 提供用户 ID/用户名查询与带缓存的权限/用户组查询
  */
-import { session, type Session } from 'electron';
-import { randomUUID } from 'node:crypto';
-import type { Account, AccountRecord, UserInfo } from '@shared/types';
-import type { ActionRequest, ApiRawParams, QueryRequest } from 'types-mediawiki-params';
-import type { ApiClientLoginResponse, ApiQueryResponse, ApiUser } from 'types-mediawiki-response';
+import { session, type Session } from "electron";
+import { randomUUID } from "node:crypto";
+import type { Account, AccountRecord, UserInfo } from "@shared/types";
+import type { ActionRequest, ApiRawParams, QueryRequest } from "types-mediawiki-params";
+import type {
+  ApiBcErrorResponse,
+  ApiClientLoginResponse,
+  ApiQueryResponse,
+  ApiUser,
+} from "types-mediawiki-response";
 import {
   getAllAccounts,
   setAllAccounts,
@@ -27,14 +32,14 @@ import {
   getUserInfo,
   setUserInfo,
   removeUserInfo,
-} from './store';
-import { MoegirlApi } from './moegirl';
+} from "./store";
+import { MoegirlApi } from "./moegirl";
 
 /** 分区名前缀，用于持久化分区，cookie 落盘 */
-const PARTITION_PREFIX = 'persist:moegirl-';
+const PARTITION_PREFIX = "persist:moegirl-";
 
 /** 共享站域名 */
-const COMMONS_HOST = 'commons.moegirl.org.cn';
+const COMMONS_HOST = "commons.moegirl.org.cn";
 
 /** 账号运行态：每个账号独立的 session 与主站/共享站 API 实例 */
 interface AccountRuntime {
@@ -57,27 +62,23 @@ interface LoginStatus {
   username: string;
 }
 
-/**
- * 萌百 `list=users` 在标准字段之外额外返回的显示昵称与显示标签
- *
- * 由萌百的 moedisplayname 扩展提供，不属于 MediaWiki 标准的 `usprop`，故在标准类型上追加声明。
- */
-interface MoegirlUser extends ApiUser {
-  /** 显示昵称，未设置时为 null */
+/** 萌百扩展后的用户信息，补充核心 MediaWiki 类型未覆盖的昵称字段 */
+type MoegirlApiUser = ApiUser & {
+  /** 萌百资料页昵称 */
   displayname?: string | null;
-  /** 显示标签（昵称后缀），未设置时为 null */
+  /** 萌百展示标签 */
   displaytag?: string | null;
-}
+};
 
 // #region 内部工具
 
 /** 为萌娘百科响应的`Set-Cookie`补`SameSite=None; Secure`以支持主进程请求各子站跨域携带 cookie */
 function applyMoegirlCookieRewriting(targetSession: Session): void {
   targetSession.webRequest.onHeadersReceived(
-    { urls: ['*://*.moegirl.org.cn/*'] },
+    { urls: ["*://*.moegirl.org.cn/*"] },
     (details, callback) => {
       const headers = { ...details.responseHeaders };
-      const setCookieKey = Object.keys(headers).find((k) => k.toLowerCase() === 'set-cookie');
+      const setCookieKey = Object.keys(headers).find((k) => k.toLowerCase() === "set-cookie");
       if (setCookieKey) {
         headers[setCookieKey] = headers[setCookieKey].map((header) =>
           /samesite=/i.test(header) ? header : `${header}; SameSite=None; Secure`,
@@ -113,27 +114,28 @@ function ensureRuntime(id: string): AccountRuntime {
 async function login(api: MoegirlApi, username: string, password: string): Promise<string> {
   const { moegirlDomain } = getAllSettings();
 
-  const logintoken = await api.getToken('login');
-  // 请求被拒时 MoegirlApi 会抛出 MoegirlRequestError（含 error.info），此处只会拿到成功载荷
+  const logintoken = await api.getToken("login");
   // username/password/rememberMe 属于 AuthManager 的动态字段，包未建模，交叉 ApiRawParams 放行
-  const data = await api.post<ApiClientLoginResponse>({
-    action: 'clientlogin',
+  const data = await api.post<ApiClientLoginResponse | ApiBcErrorResponse>({
+    action: "clientlogin",
     logintoken,
     loginreturnurl: `https://${moegirlDomain}/api.php`,
     username,
     password,
-    rememberMe: '1',
+    rememberMe: "1",
   } satisfies ActionRequest & ApiRawParams);
 
-  const clientlogin = data.clientlogin;
-  if (clientlogin?.status === 'PASS') {
+  const clientlogin = "clientlogin" in data ? data.clientlogin : undefined;
+  if (clientlogin?.status === "PASS") {
     return clientlogin.username || username;
   }
 
-  let errorMessage = '登录失败';
-  if (typeof clientlogin?.message === 'string' && clientlogin.message) {
+  let errorMessage = "登录失败";
+  if (typeof clientlogin?.message === "string" && clientlogin.message) {
     errorMessage = clientlogin.message;
-  } else if (typeof clientlogin?.status === 'string') {
+  } else if ("error" in data && data.error.info) {
+    errorMessage = data.error.info;
+  } else if (typeof clientlogin?.status === "string") {
     errorMessage = `登录失败（状态：${clientlogin.status}）`;
   }
   throw new Error(errorMessage);
@@ -141,8 +143,8 @@ async function login(api: MoegirlApi, username: string, password: string): Promi
 
 /** 检查登录状态，从 cookie 读取用户名与用户 ID */
 async function checkLogin(ses: Session): Promise<LoginStatus | null> {
-  const userNameCookies = await ses.cookies.get({ name: 'moegirlSSOUserName' });
-  const userIdCookies = await ses.cookies.get({ name: 'moegirlSSOUserID' });
+  const userNameCookies = await ses.cookies.get({ name: "moegirlSSOUserName" });
+  const userIdCookies = await ses.cookies.get({ name: "moegirlSSOUserID" });
   if (userNameCookies.length === 0 || userIdCookies.length === 0) {
     return null;
   }
@@ -156,15 +158,15 @@ async function checkLogin(ses: Session): Promise<LoginStatus | null> {
 async function fetchUserInfo(api: MoegirlApi): Promise<UserInfo> {
   const status = await checkLogin(api.session);
   if (!status) {
-    throw new Error('未登录，无法获取用户信息');
+    throw new Error("未登录，无法获取用户信息");
   }
   const res = await api.get<ApiQueryResponse>({
-    action: 'query',
-    list: 'users',
-    usprop: ['groups', 'rights'],
+    action: "query",
+    list: "users",
+    usprop: ["groups", "rights"],
     ususerids: Number(status.userId),
-  } satisfies QueryRequest<never, 'users'>);
-  const user = res.query?.users?.[0] as MoegirlUser | undefined;
+  } satisfies QueryRequest<never, "users">);
+  const user = res.query?.users?.[0] as MoegirlApiUser | undefined;
   return {
     groups: user?.groups || [],
     rights: user?.rights || [],
@@ -175,9 +177,9 @@ async function fetchUserInfo(api: MoegirlApi): Promise<UserInfo> {
 
 /** 退出登录：清除该账号 session 的 cookie 与 token 缓存 */
 async function logout(api: MoegirlApi): Promise<void> {
-  const allCookies = await api.session.cookies.get({ domain: 'moegirl.org.cn' });
+  const allCookies = await api.session.cookies.get({ domain: "moegirl.org.cn" });
   for (const cookie of allCookies) {
-    const domain = (cookie.domain ?? '').replace(/^\./, '');
+    const domain = (cookie.domain ?? "").replace(/^\./, "");
     const url = `https://${domain}${cookie.path}`;
     try {
       await api.session.cookies.remove(url, cookie.name);
@@ -205,13 +207,15 @@ async function refreshAccountInfo(accountId: string): Promise<Account> {
     }
     // 同步 userId 到持久化记录
     if (record && status.userId && record.userId !== status.userId) {
-      const updated = records.map((r) => (r.id === accountId ? { ...r, userId: status.userId } : r));
+      const updated = records.map((r) =>
+        r.id === accountId ? { ...r, userId: status.userId } : r,
+      );
       setAllAccounts(updated);
     }
   }
   return {
     id: accountId,
-    username: record?.username ?? '',
+    username: record?.username ?? "",
     userId: status?.userId ?? record?.userId ?? null,
     loggedIn: status !== null,
     ...userInfo,
@@ -219,7 +223,6 @@ async function refreshAccountInfo(accountId: string): Promise<Account> {
 }
 
 // #endregion
-
 
 // #region 生命周期
 
@@ -268,7 +271,6 @@ export async function removeAccount(accountId: string) {
 }
 
 // #endregion
-
 
 // #region 查询
 
@@ -320,7 +322,9 @@ export function getDefaultAccount(): AccountRecord | undefined {
 }
 
 /** 获取账号的主站与共享站 API 实例，账号不存在时为 undefined */
-export function getApis(accountId: string): { api: MoegirlApi; commonsApi: MoegirlApi } | undefined {
+export function getApis(
+  accountId: string,
+): { api: MoegirlApi; commonsApi: MoegirlApi } | undefined {
   const runtime = runtimes.get(accountId);
   if (!runtime) {
     return undefined;
@@ -339,7 +343,6 @@ export function checkLoginAccount(accountId: string): Promise<LoginStatus | null
 
 // #endregion
 
-
 // #region 设置
 
 /** 将指定账号置为默认（移到列表首位），已是默认账号或账号不存在时静默忽略。 */
@@ -355,7 +358,6 @@ export function setDefaultAccount(id: string) {
 }
 
 // #endregion
-
 
 // #region 任务上下文
 

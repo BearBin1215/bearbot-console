@@ -1,9 +1,9 @@
-import type { QueryRequest } from 'types-mediawiki-params';
-import type { ApiQueryResponse, QueryPageExisting } from 'types-mediawiki-response';
-import type { TaskHandler } from '../services/tasks/types';
+import type { QueryRequest } from "types-mediawiki-params";
+import type { ApiQueryResponse, QueryPageExisting } from "types-mediawiki-response";
+import type { TaskHandler } from "../services/tasks/types";
 
 /** 分类成员页面（生成器只产出已存在的页面，身份字段齐全） */
-type PageEntry = QueryPageExisting<'links' | 'redirects'>;
+type PageEntry = QueryPageExisting<"links" | "redirects">;
 
 /**
  * 更新[[萌娘百科:链接到消歧义页面的导航模板]]
@@ -22,17 +22,17 @@ const disambigLinkInNav: TaskHandler = async ({ api, logger, sleep, params }) =>
     const disambigs = new Set<string>();
     /** 分页游标：整包回传响应 continue（同时含 gcmcontinue 与 rdcontinue 时不会漏取剩余重定向） */
     let continueParams: Record<string, unknown> = {};
-    logger.info('开始获取消歧义页列表……');
+    logger.info("开始获取消歧义页列表……");
     do {
       const catMembers: ApiQueryResponse = await api.post<ApiQueryResponse>({
-        action: 'query',
-        generator: 'categorymembers',
-        prop: 'redirects',
-        gcmlimit: 'max',
-        rdlimit: 'max',
-        gcmtitle: 'Category:消歧义页',
+        action: "query",
+        generator: "categorymembers",
+        prop: "redirects",
+        gcmlimit: "max",
+        rdlimit: "max",
+        gcmtitle: "Category:消歧义页",
         ...continueParams,
-      } satisfies QueryRequest<'redirects', 'categorymembers', never, 'categorymembers'>);
+      } satisfies QueryRequest<"redirects", "categorymembers", never, "categorymembers">);
       for (const item of (catMembers.query?.pages ?? []) as PageEntry[]) {
         disambigs.add(item.title);
         for (const rd of item.redirects ?? []) {
@@ -50,7 +50,6 @@ const disambigLinkInNav: TaskHandler = async ({ api, logger, sleep, params }) =>
   const disambigSet = await getAllDisambigs();
 
   // #endregion
-
 
   // #region 递归遍历导航模板分类
 
@@ -84,20 +83,23 @@ const disambigLinkInNav: TaskHandler = async ({ api, logger, sleep, params }) =>
     const collectingInThisCategory = new Set<string>();
     const subcats: string[] = [];
     const baseParams = {
-      action: 'query',
-      prop: 'links',
-      generator: 'categorymembers',
+      action: "query",
+      prop: "links",
+      generator: "categorymembers",
       plnamespace: 0,
-      pllimit: 'max',
-      gcmlimit: 'max',
+      pllimit: "max",
+      gcmlimit: "max",
       gcmtitle: category,
-      gcmprop: 'title',
+      gcmprop: "title",
       gcmnamespace: [10, 14],
-      gcmtype: ['page', 'subcat'],
-    } satisfies QueryRequest<'links', 'categorymembers', never, 'categorymembers'>;
+      gcmtype: ["page", "subcat"],
+    } satisfies QueryRequest<"links", "categorymembers", never, "categorymembers">;
     let continueParams: Record<string, unknown> = {};
     do {
-      const response: ApiQueryResponse = await api.post<ApiQueryResponse>({ ...baseParams, ...continueParams });
+      const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
+        ...baseParams,
+        ...continueParams,
+      });
       if (!response.query) {
         logger.log(`分类[[${category}]]没有可检查的模板或子分类，跳过`);
         break;
@@ -132,17 +134,16 @@ const disambigLinkInNav: TaskHandler = async ({ api, logger, sleep, params }) =>
       }
     } while (Object.keys(continueParams).length > 0);
     // 递归子分类（去重）
-    for (const subcat of [...new Set(subcats)]) {
+    for (const subcat of new Set(subcats)) {
       await fetchCategory(subcat);
     }
   };
 
-  logger.info('开始获取导航模板及其链接……');
-  await fetchCategory('Category:导航模板');
+  logger.info("开始获取导航模板及其链接……");
+  await fetchCategory("Category:导航模板");
   logger.info(`获取到${collectedTemplates.size}个模板，正在筛选其中的消歧义链接……`);
 
   // #endregion
-
 
   // #region 筛选模板中的消歧义链接并保存
 
@@ -157,21 +158,24 @@ const disambigLinkInNav: TaskHandler = async ({ api, logger, sleep, params }) =>
   logger.info(`筛选出${Object.keys(disambigInTemplates).length}个含消歧义链接的模板`);
 
   // 生成 wikitext 并保存
-  const targetPageName = '萌娘百科:链接到消歧义页面的导航模板';
+  const targetPageName = "萌娘百科:链接到消歧义页面的导航模板";
   const text = [
-    '本页面列出[[:Category:导航模板|导航模板]]中的消歧义链接。',
-    '',
-    '部分链接可能本意就是链接到消歧义页面，请注意甄别。',
-    '',
-    '由机器人自动更新，其他时间如需更新请[[User_talk:BearBin|联系BearBin]]。',
-    '----',
+    "本页面列出[[:Category:导航模板|导航模板]]中的消歧义链接。",
+    "",
+    "部分链接可能本意就是链接到消歧义页面，请注意甄别。",
+    "",
+    "由机器人自动更新，其他时间如需更新请[[User_talk:BearBin|联系BearBin]]。",
+    "----",
     Object.entries(disambigInTemplates)
-      .map(([key, values]) => `;[[${key}]]<span class="plainlinks" style="font-weight:normal">【[{{fullurl:${key}|action=edit}} 编辑]】</span>\n:[[${values.join(']]\n:[[')}]]\n`)
-      .join(''),
-    '[[Category:萌娘百科数据报告]]',
-  ].join('\n');
+      .map(
+        ([key, values]) =>
+          `;[[${key}]]<span class="plainlinks" style="font-weight:normal">【[{{fullurl:${key}|action=edit}} 编辑]】</span>\n:[[${values.join("]]\n:[[")}]]\n`,
+      )
+      .join(""),
+    "[[Category:萌娘百科数据报告]]",
+  ].join("\n");
 
-  await api.editPage(targetPageName, text, '自动更新列表');
+  await api.editPage(targetPageName, text, "自动更新列表");
   // #endregion
 };
 

@@ -1,7 +1,7 @@
-import { PlusOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
-import { useAccountStore } from '@/stores/account-store';
-import AccountRow from './account-row';
+import { PlusOutlined } from "@ant-design/icons";
+import { Button } from "antd";
+import { useAccountStore } from "@/stores/account-store";
+import AccountRow from "./account-row";
 
 interface AccountManagerProps {
   /** 点击"添加账号"时触发（由父组件打开登录弹窗） */
@@ -16,7 +16,7 @@ export default function AccountManager({ onAdd }: AccountManagerProps) {
   const defaultId = accounts[0]?.id;
 
   return (
-    <div className='flex w-64 flex-col gap-1'>
+    <div className="flex w-64 flex-col gap-1">
       {accounts.map((a) => (
         <AccountRow
           key={a.id}
@@ -26,11 +26,7 @@ export default function AccountManager({ onAdd }: AccountManagerProps) {
           onRemove={removeAccount}
         />
       ))}
-      <Button
-        size='small'
-        icon={<PlusOutlined />}
-        onClick={onAdd}
-      >
+      <Button size="small" icon={<PlusOutlined />} onClick={onAdd}>
         添加账号
       </Button>
     </div>

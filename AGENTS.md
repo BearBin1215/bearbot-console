@@ -22,8 +22,10 @@
 pnpm dev        # 启动开发服务器（含 Electron 主进程热重载）
 pnpm build      # 构建生产版本（vite build + electron-builder）
 pnpm typecheck  # TypeScript 类型检查
-pnpm lint       # ESLint 检查
-pnpm lint:fix   # ESLint 自动修复
+pnpm lint       # Oxlint 检查
+pnpm lint:fix   # Oxlint 自动修复
+pnpm format     # Oxfmt 格式化
+pnpm format:check  # Oxfmt 格式检查
 pnpm test       # 运行单元测试（vitest watch）
 pnpm test:run   # 运行单元测试（单次）
 ```
@@ -78,6 +80,7 @@ bearbot-console/
 任务脚本放在 `electron/tasks/` 目录下，每个任务一个文件/目录，导出任务执行函数。
 
 新增任务步骤：
+
 1. 在 `electron/tasks/` 创建任务文件，导出执行函数
 2. 在 `electron/services/tasks/registry.ts` 的 `TASK_REGISTRY` 中注册元数据和执行函数
 
@@ -86,6 +89,7 @@ bearbot-console/
 ### 数据存储
 
 使用 `electron-store` 进行持久化存储，包括：
+
 - 应用设置（界面设置、萌娘百科设置等）
 - 用户信息（用户组、权限）
 - 任务调度配置（`cron`、`enabled`、`overrides`，可持久化）
@@ -96,12 +100,12 @@ Cookie 由原生 session cookie store 管理，在多账号登录的情况下按
 
 ## 代码规范
 
-- 代码风格遵循 ESLint 配置，见 `eslint.config.ts`
+- 代码检查遵循 Oxlint 配置，见 `.oxlintrc.json`；代码格式遵循 Oxfmt 配置，见 `.oxfmtrc.json`
 - 每个函数都应有对应的jsdoc注释；复杂逻辑需要描述逻辑，优先放在具体语句附近而非函数顶部，顶部只放功能概述
 - 会反复多次使用的变量，通用组件、Store 接口的每个属性都应有对应的jsdoc注释
 - 代码修改后，不要注释说明这里曾经是什么样，只说明最新代码（除非要提醒开发者不要使用废弃方案）
 - 修复问题不要修一段注释一段，和前后文结合综合考虑注释
-- 每次涉及ts的代码修改后运行 `pnpm typecheck` 和 `pnpm lint`
+- 每次涉及ts的代码修改后运行 `pnpm typecheck`、`pnpm lint` 和 `pnpm format:check`
 - 修改或新增功能时，如有必要可以使用现有的成熟库，不要自造轮子
 - 禁止导入重导出（`export { foo } from 'bar'`）
 - 不忌讳重构，不遵循最小更改原则

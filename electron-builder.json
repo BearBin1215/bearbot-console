@@ -5,15 +5,9 @@
   "directories": {
     "output": "release/${version}"
   },
-  "files": [
-    "dist-electron",
-    "dist"
-  ],
+  "files": ["dist-electron", "dist"],
   "compression": "maximum",
-  "electronLanguages": [
-    "zh-CN",
-    "en-US"
-  ],
+  "electronLanguages": ["zh-CN", "en-US"],
   "linux": {
     "target": ["AppImage", "deb"]
   },
@@ -36,9 +30,6 @@
   },
   "mac": {
     "artifactName": "${productName}_${version}.${ext}",
-    "target": [
-      "dmg",
-      "zip"
-    ]
+    "target": ["dmg", "zip"]
   }
 }

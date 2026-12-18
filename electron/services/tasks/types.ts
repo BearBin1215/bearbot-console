@@ -3,9 +3,9 @@ import type {
   TaskParamValues,
   TaskRunRecord,
   TaskStatusPayload,
-} from '@shared/types';
-import type { MoegirlApi } from '../moegirl';
-import type { TaskUser } from '../accounts';
+} from "@shared/types";
+import type { MoegirlApi } from "../moegirl";
+import type { TaskUser } from "../accounts";
 
 /**
  * 任务日志接口

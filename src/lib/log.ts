@@ -1,4 +1,4 @@
-import type { TaskLogEvent } from '@shared/types';
+import type { TaskLogEvent } from "@shared/types";
 
 /**
  * 合并日志历史与加载期间缓存的实时事件
@@ -11,7 +11,7 @@ export function mergeInitialLogs(
   buffered: TaskLogEvent[],
 ): TaskLogEvent[] {
   const result = [...history];
-  const seenIds = new Set(history.flatMap((event) => event.eventId ? [event.eventId] : []));
+  const seenIds = new Set(history.flatMap((event) => (event.eventId ? [event.eventId] : [])));
   for (const event of buffered) {
     if (event.eventId && seenIds.has(event.eventId)) {
       continue;

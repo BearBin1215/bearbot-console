@@ -45,7 +45,7 @@ export class MessOutput {
           }
           return;
         }
-        if (typeof val === 'object' && val !== null) {
+        if (typeof val === "object" && val !== null) {
           queue.push(val);
         }
       }
@@ -57,13 +57,13 @@ export class MessOutput {
   get wikitext(): string {
     let listLevel = 1;
     const textList = [
-      '本页面由机器人自动更新，因此通常不建议直接编辑本页面。',
-      '',
-      '最后更新时间：<u>~~~~~</u>，因完整爬取需要时间，存在误差。',
-      '',
-      '大多数内容建议手动排查，以免误判。',
-      '',
-      '一些常见误判诸如在非页顶使用{{tl|dablink}}等情况。若出现其他误判，请[[User_talk:BearBin|联系阿熊]]。',
+      "本页面由机器人自动更新，因此通常不建议直接编辑本页面。",
+      "",
+      "最后更新时间：<u>~~~~~</u>，因完整爬取需要时间，存在误差。",
+      "",
+      "大多数内容建议手动排查，以免误判。",
+      "",
+      "一些常见误判诸如在非页顶使用{{tl|dablink}}等情况。若出现其他误判，请[[User_talk:BearBin|联系阿熊]]。",
     ];
 
     /**
@@ -74,24 +74,24 @@ export class MessOutput {
       listLevel++;
       for (const [headline, pages] of Object.entries(obj)) {
         // 标题
-        textList.push('', `${'='.repeat(listLevel)} ${headline} ${'='.repeat(listLevel)}`);
+        textList.push("", `${"=".repeat(listLevel)} ${headline} ${"=".repeat(listLevel)}`);
         // 列表
         if (Array.isArray(pages)) {
           if (pages.length > 0) {
             textList.push(
-              '{{hide|1=点击展开列表|2=',
+              "{{hide|1=点击展开列表|2=",
               ...pages.map((page) => {
-                if (typeof page === 'string') {
+                if (typeof page === "string") {
                   return `*[[${page}]]`;
                 }
                 return `*-{[[${page[0]}]]}-：${page[1]}`;
               }),
-              '}}',
+              "}}",
             );
           } else {
-            textList.push('暂无');
+            textList.push("暂无");
           }
-        } else if (typeof pages === 'object' && pages !== null) {
+        } else if (typeof pages === "object" && pages !== null) {
           addListToTextList(pages);
         } else {
           throw new Error(`${headline}对应值类型有误: ${typeof pages}`);
@@ -100,7 +100,7 @@ export class MessOutput {
       listLevel--;
     };
     addListToTextList(this.data);
-    return textList.join('\n');
+    return textList.join("\n");
   }
 }
 
@@ -113,7 +113,7 @@ export const MESS_DATA: PageData = {
   疑似繁体页面名: [],
   不礼貌排版习惯: {
     连续换行: [],
-    'big地狱（5个以上）': [],
+    "big地狱（5个以上）": [],
     疑似大家族前单独用二级标题: [],
     疑似喊话: [],
   },
@@ -138,17 +138,17 @@ export const MESS_DATA: PageData = {
     两个或以上: [],
     一个: [],
   },
-  '冗余<nowiki>{{0}}</nowiki>': [],
-  '•左右少空格': {
+  "冗余<nowiki>{{0}}</nowiki>": [],
+  "•左右少空格": {
     左侧缺少: [],
     右侧缺少: [],
   },
-  '管道符前后一致（无明显影响，通常不用专门处理）': {
-    '<nowiki>[[ABC|ABC]]</nowiki>': [],
-    '<nowiki>|ABC{{!}}ABC</nowiki>': [],
+  "管道符前后一致（无明显影响，通常不用专门处理）": {
+    "<nowiki>[[ABC|ABC]]</nowiki>": [],
+    "<nowiki>|ABC{{!}}ABC</nowiki>": [],
   },
   旧声优分类格式: [],
-  'http(s)少冒号或斜杠': [],
+  "http(s)少冒号或斜杠": [],
   多个生日分类: [],
   单独出现的ヘ和リ: [],
 };

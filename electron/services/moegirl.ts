@@ -12,11 +12,11 @@
  *
  * 上层模块（accounts、runner、tasks）通过本模块的 API 实例发起萌娘百科请求，不直接使用 Electron session.fetch。
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { setTimeout as sleep } from 'node:timers/promises';
-import type { Session } from 'electron';
-import { getAllSettings } from './store';
-import type { TaskLogger } from './tasks/types';
+import { AsyncLocalStorage } from "node:async_hooks";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Session } from "electron";
+import { getAllSettings } from "./store";
+import type { TaskLogger } from "./tasks/types";
 import type {
   ActionRequest,
   ApiQueryAllpagesParams,
@@ -24,16 +24,23 @@ import type {
   ApiRawParams,
   ClientToken,
   QueryRequest,
-} from 'types-mediawiki-params';
+} from "types-mediawiki-params";
 import type {
   ApiEditResponse,
   ApiQueryResponse,
   ApiQueryResponseWithResult,
   QueryPage,
-} from 'types-mediawiki-response';
+} from "types-mediawiki-response";
 
 /** token 类型 */
-type TokenType = 'createaccount' | 'csrf' | 'login' | 'patrol' | 'rollback' | 'userrights' | 'watch';
+type TokenType =
+  | "createaccount"
+  | "csrf"
+  | "login"
+  | "patrol"
+  | "rollback"
+  | "userrights"
+  | "watch";
 
 export interface RequestOptions {
   /** 重试次数（默认使用应用设置中的值） */
@@ -51,9 +58,14 @@ export interface RequestOptions {
  */
 type ApiParams = { action: string } & ApiRawParams;
 
+/** 判断解析结果是否包含 MediaWiki API 错误字段 */
+function isApiErrorResponse(value: unknown): value is { error: unknown } {
+  return typeof value === "object" && value !== null && "error" in value;
+}
+
 /** 请求默认携带参数 */
 const DEFAULT_PARAMS: ApiRawParams = {
-  format: 'json',
+  format: "json",
   utf8: 1,
   formatversion: 2,
 };
@@ -112,7 +124,10 @@ function acquireThrottleSlot(signal?: AbortSignal): Promise<void> {
     }
   });
   // 链尾不会因 rejection 中断，保证后续请求仍可排队
-  throttleChain = result.then(() => undefined, () => undefined);
+  throttleChain = result.then(
+    () => undefined,
+    () => undefined,
+  );
   return result;
 }
 
@@ -128,21 +143,20 @@ export interface TitleEntry {
   title: string;
 }
 
-
 // #region 错误处理
 
 /** 不执行重试的 MediaWiki 错误码 */
 const NON_RETRYABLE_ERRORS = [
-  'badtoken',
-  'badprop',
-  'permissiondenied',
-  'mustbeloggedin',
-  'not-need-token',
-  'invalidparam',
-  'invalidtitle',
-  'nosuchpage',
+  "badtoken",
+  "badprop",
+  "permissiondenied",
+  "mustbeloggedin",
+  "not-need-token",
+  "invalidparam",
+  "invalidtitle",
+  "nosuchpage",
   // 读取权限被拒（如敏感页面），重复请求结果不变
-  'accessdenied',
+  "accessdenied",
 ];
 
 /** API 请求失败时的请求、响应详情 */
@@ -161,23 +175,37 @@ export interface RequestErrorDetail {
   timeout: number;
 }
 
-/**
- * 判断原始错误是否为请求超时
- *
- * fetch 在请求超时与连接被中断时会抛出同一形态的错误（AbortError 或含 aborted），
- * 两种情况下请求都没有拿到结果，调用方的处理方式一致，故合并判断。
- *
- * @param error fetch 抛出的原始错误
- */
+/** 判断原始错误是否为请求超时 */
 function isTimeoutError(error: Error): boolean {
-  return error.name === 'AbortError' || /abort|timed?\s?out/i.test(error.message);
+  return error.name === "AbortError" || /abort|timed?\s?out/i.test(error.message);
+}
+
+/**
+ * API 返回的结构化错误
+ *
+ * MediaWiki 的 `error.info` 是给人看的自然语言描述（如 "Invalid CSRF token."），
+ * 不含错误码；重试判断与 token 刷新必须依据 `error.code`（如 "badtoken"）精确匹配。
+ */
+class MoegirlApiError extends Error {
+  /**
+   * @param code MediaWiki 错误码
+   * @param message 错误信息（`error.info`，缺失时回退为错误码）
+   */
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "MoegirlApiError";
+  }
 }
 
 /** 结构化的萌娘百科 API 请求错误 */
 export class MoegirlRequestError extends Error {
   /** 请求/响应详情 */
   readonly detail: RequestErrorDetail;
-
+  /** MediaWiki 错误码（如 badtoken）；非 API 错误（网络、超时、解析失败等）时为 undefined */
+  readonly code?: string;
   /** 是否为请求超时，供调用方决定是缩小请求量还是直接放弃 */
   readonly timedOut: boolean;
 
@@ -194,20 +222,20 @@ export class MoegirlRequestError extends Error {
     if (attempt > 0) {
       parts.push(`已重试${attempt}次`);
     }
-    super(parts.join('，'), { cause: error });
-    this.name = 'MoegirlRequestError';
+    super(parts.join("，"), { cause: error });
+    this.name = "MoegirlRequestError";
     this.detail = detail;
+    this.code = error instanceof MoegirlApiError ? error.code : detail.apiCode;
     this.timedOut = timedOut;
   }
 
   /** 响应体中的 API 错误码（如 accessdenied、badtoken），非 API 错误时为 undefined */
   get apiCode(): string | undefined {
-    return this.detail.apiCode;
+    return this.code;
   }
 }
 
 // #endregion
-
 
 // #region MoegirlApi类
 
@@ -226,26 +254,24 @@ export class MoegirlApi {
   constructor(
     /** 该账号专属的 Electron session（分区），承载 cookie jar */
     readonly session: Session,
-    /** 固定域名（可选，未传则在请求时读取应用设置）；传入含协议的地址可指向本地测试站点 */
+    /** 固定域名（可选，未传则在请求时读取应用设置） */
     private readonly hostOverride?: string,
-  ) { }
+  ) {}
 
   /** 请求地址：传入 hostOverride 时固定域名，否则从应用设置动态获取 */
   private get url() {
     const host = this.hostOverride ?? getAllSettings().moegirlDomain;
-    // 生产环境的域名不带协议，本地测试站点需要指定 http(s) 协议
-    const origin = host.includes('://') ? host : `https://${host}`;
-    return `${origin}/api.php`;
+    return `https://${host}/api.php`;
   }
 
   /** 发起 GET 请求 */
-  get<T = Record<string, any>>(params: ApiParams, options?: RequestOptions): Promise<T> {
-    return this.request<T>('GET', params, options);
+  get<T = Record<string, unknown>>(params: ApiParams, options?: RequestOptions): Promise<T> {
+    return this.request<T>("GET", params, options);
   }
 
   /** 发起 POST 请求 */
-  post<T = Record<string, any>>(params: ApiParams, options?: RequestOptions): Promise<T> {
-    return this.request<T>('POST', params, options);
+  post<T = Record<string, unknown>>(params: ApiParams, options?: RequestOptions): Promise<T> {
+    return this.request<T>("POST", params, options);
   }
 
   /**
@@ -254,13 +280,13 @@ export class MoegirlApi {
    */
   async getPageSource(title: string): Promise<string> {
     const res = await this.post<ApiQueryResponseWithResult>({
-      action: 'query',
-      prop: 'revisions',
+      action: "query",
+      prop: "revisions",
       titles: title,
-      rvprop: 'content',
-      rvslots: 'main',
-    } satisfies QueryRequest<'revisions'>);
-    const [pageData] = (res.query.pages ?? []) as QueryPage<'revisions'>[];
+      rvprop: "content",
+      rvslots: "main",
+    } satisfies QueryRequest<"revisions">);
+    const [pageData] = (res.query.pages ?? []) as QueryPage<"revisions">[];
     if (pageData?.missing) {
       throw new Error(`页面[[${title}]]不存在`);
     }
@@ -285,21 +311,24 @@ export class MoegirlApi {
    */
   async fetchCategoryMembers<T = TitleEntry>(
     category: string,
-    extraParams?: Omit<ApiQueryCategorymembersParams, 'cmtitle' | 'cmpageid' | 'cmlimit' | 'cmcontinue'>,
+    extraParams?: Omit<
+      ApiQueryCategorymembersParams,
+      "cmtitle" | "cmpageid" | "cmlimit" | "cmcontinue"
+    >,
   ): Promise<T[]> {
     const members: T[] = [];
     let cmcontinue: string | false = false;
     do {
       const response: ApiQueryResponse = await this.post<ApiQueryResponse>({
         ...extraParams,
-        action: 'query',
-        list: 'categorymembers',
+        action: "query",
+        list: "categorymembers",
         cmtitle: category,
-        cmlimit: 'max',
+        cmlimit: "max",
         ...(cmcontinue ? { cmcontinue } : {}),
-      } satisfies QueryRequest<never, 'categorymembers'>);
+      } satisfies QueryRequest<never, "categorymembers">);
       cmcontinue = response.continue?.cmcontinue || false;
-      members.push(...(response.query?.categorymembers ?? []) as unknown as T[]);
+      members.push(...((response.query?.categorymembers ?? []) as unknown as T[]));
     } while (cmcontinue);
     return members;
   }
@@ -309,17 +338,17 @@ export class MoegirlApi {
    * @param extraParams 额外的查询参数（如 `{ apfilterredir: 'nonredirects' }` 排除重定向）
    * @returns 页面标题集合（Set）
    */
-  async fetchAllPages(extraParams?: Omit<ApiQueryAllpagesParams, 'aplimit' | 'apcontinue'>) {
+  async fetchAllPages(extraParams?: Omit<ApiQueryAllpagesParams, "aplimit" | "apcontinue">) {
     const pageList = new Set<string>();
     let apcontinue: string | false = false;
     do {
       const allPages: ApiQueryResponse = await this.post<ApiQueryResponse>({
-        action: 'query',
-        list: 'allpages',
-        aplimit: 'max',
+        action: "query",
+        list: "allpages",
+        aplimit: "max",
         ...(apcontinue ? { apcontinue } : {}),
         ...extraParams,
-      } satisfies QueryRequest<never, 'allpages'>);
+      } satisfies QueryRequest<never, "allpages">);
       apcontinue = allPages.continue?.apcontinue || false;
       for (const page of allPages.query?.allpages ?? []) {
         pageList.add(page.title);
@@ -336,10 +365,10 @@ export class MoegirlApi {
     }
     try {
       const data = await this.get<ApiQueryResponseWithResult>({
-        action: 'query',
-        meta: 'tokens',
+        action: "query",
+        meta: "tokens",
         type: tokenType,
-      } satisfies QueryRequest<never, never, 'tokens'>);
+      } satisfies QueryRequest<never, never, "tokens">);
       const token = data.query.tokens?.[`${tokenType}token`];
       if (!token) {
         throw new Error(`获取 ${tokenType} Token 失败`);
@@ -353,7 +382,7 @@ export class MoegirlApi {
   }
 
   /** 携带 token 发起 POST 请求 */
-  async postWithToken<T = Record<string, any>>(
+  async postWithToken<T = Record<string, unknown>>(
     tokenType: TokenType,
     params: ApiParams,
     options?: RequestOptions,
@@ -363,7 +392,7 @@ export class MoegirlApi {
       return await this.post<T>({ ...params, token }, options);
     } catch (error) {
       // 自动处理 badtoken 刷新：按错误码判断，错误信息是 "Invalid CSRF token." 之类的描述，不含错误码
-      if (error instanceof MoegirlRequestError && error.apiCode === 'badtoken') {
+      if (error instanceof MoegirlRequestError && error.code === "badtoken") {
         this.tokens.delete(tokenType);
         token = await this.getToken(tokenType);
         return this.post<T>({ ...params, token }, options);
@@ -388,22 +417,26 @@ export class MoegirlApi {
   ): Promise<void> {
     const logger = loggerStorage.getStore();
     logger?.info(`正在保存到[[${title}]]`);
-    const res = await this.postWithToken<ApiEditResponse>('csrf', {
-      action: 'edit',
-      title,
-      text,
-      summary,
-      bot: true,
-      tags: 'Bot',
-    } satisfies ClientToken<ActionRequest>, options);
+    const res = await this.postWithToken<ApiEditResponse>(
+      "csrf",
+      {
+        action: "edit",
+        title,
+        text,
+        summary,
+        bot: true,
+        tags: "Bot",
+      } satisfies ClientToken<ActionRequest>,
+      options,
+    );
     // 校验编辑结果：MediaWiki 在拦截/权限不足时返回 result: "Failure" 但不通过 error 字段抛错
-    if (res.edit.result !== 'Success') {
-      throw new Error(`编辑[[${title}]]失败：${res.edit.result ?? '未知结果'}`);
+    if (res.edit.result !== "Success") {
+      throw new Error(`编辑[[${title}]]失败：${res.edit.result ?? "未知结果"}`);
     }
     if (res.edit.nochange) {
-      logger?.info('页面无变化');
+      logger?.info("页面无变化");
     } else {
-      logger?.info('保存成功');
+      logger?.info("保存成功");
     }
   }
 
@@ -412,16 +445,9 @@ export class MoegirlApi {
     this.tokens.clear();
   }
 
-  /**
-   * 判断错误是否可重试
-   *
-   * 仅按 MediaWiki 错误码判断；错误信息是给人看的描述（如 "Invalid CSRF token."），不含错误码。
-   * 网络错误与超时没有错误码，默认可重试。
-   *
-   * @param apiCode 本次失败响应的 API 错误码，非 API 错误时为 undefined
-   */
-  private isRetryable(apiCode: string | undefined): boolean {
-    return apiCode === undefined || !NON_RETRYABLE_ERRORS.includes(apiCode);
+  /** 判断错误是否可重试（仅按 MediaWiki 错误码判断，网络错误与超时默认可重试） */
+  private isRetryable(error: Error): boolean {
+    return !(error instanceof MoegirlApiError && NON_RETRYABLE_ERRORS.includes(error.code));
   }
 
   /**
@@ -436,8 +462,8 @@ export class MoegirlApi {
    * - 错误解析
    * - 失败时抛出 {@link MoegirlRequestError}
    */
-  private async request<T = Record<string, any>>(
-    method: 'GET' | 'POST',
+  private async request<T = Record<string, unknown>>(
+    method: "GET" | "POST",
     params: ApiParams,
     options?: RequestOptions,
   ): Promise<T> {
@@ -452,20 +478,19 @@ export class MoegirlApi {
     const merged: Record<string, string> = {};
     for (const [key, value] of Object.entries({ ...DEFAULT_PARAMS, ...params })) {
       if (value !== false) {
-        merged[key] = Array.isArray(value) ? value.join('|') : String(value);
+        merged[key] = Array.isArray(value) ? value.join("|") : String(value);
       }
     }
 
-    const url = method === 'GET'
-      ? `${this.url}?${new URLSearchParams(merged).toString()}`
-      : this.url;
+    const url =
+      method === "GET" ? `${this.url}?${new URLSearchParams(merged).toString()}` : this.url;
     const init: RequestInit = {
       method,
-      headers: { 'User-Agent': userAgent },
-      body: method === 'POST' ? new URLSearchParams(merged) : undefined,
+      headers: { "User-Agent": userAgent },
+      body: method === "POST" ? new URLSearchParams(merged) : undefined,
       // 主进程 fetch 没有 origin 概念，默认 same-origin 不会携带 cookie，
       // 需显式 include 才能复用 session cookie jar 中的登录态
-      credentials: 'include',
+      credentials: "include",
     };
 
     let lastError: Error | null = null;
@@ -498,18 +523,18 @@ export class MoegirlApi {
       const timer = setTimeout(() => controller.abort(), timeout);
       // 任务取消信号触发时立即中断本次进行中的请求
       const onTaskAbort = () => controller.abort();
-      taskSignal?.addEventListener('abort', onTaskAbort, { once: true });
+      taskSignal?.addEventListener("abort", onTaskAbort, { once: true });
       try {
         const res = await this.session.fetch(url, { ...init, signal: controller.signal });
         if (!res.ok) {
           // 读取错误响应体（可能是 HTML 错误页，如 504），供失败日志诊断
           lastStatus = res.status;
-          lastResponseBody = await res.text().catch(() => '');
+          lastResponseBody = await res.text().catch(() => "");
           throw new Error(`HTTP ${res.status}`);
         }
         // 先读取文本再解析：响应非 JSON（如代理返回 HTML 错误页）时也能记录响应体供诊断
         const body = await res.text();
-        let data: Record<string, any>;
+        let data: unknown;
         try {
           data = JSON.parse(body);
         } catch (e) {
@@ -518,11 +543,21 @@ export class MoegirlApi {
           lastResponseBody = body.slice(0, 500);
           throw new Error(`响应解析失败：${(e as Error).message}`, { cause: e });
         }
-        if (data?.error) {
+        if (isApiErrorResponse(data) && data.error) {
           lastStatus = res.status;
           lastResponseBody = body;
-          lastApiCode = data.error.code;
-          throw new Error(data.error.info || data.error.code);
+          const errorDetails =
+            typeof data.error === "object" && data.error !== null ? data.error : {};
+          const code =
+            "code" in errorDetails && typeof errorDetails.code === "string"
+              ? errorDetails.code
+              : "unknown";
+          lastApiCode = code;
+          const info =
+            "info" in errorDetails && typeof errorDetails.info === "string" && errorDetails.info
+              ? errorDetails.info
+              : code;
+          throw new MoegirlApiError(code, info);
         }
         return data as T;
       } catch (error) {
@@ -532,11 +567,11 @@ export class MoegirlApi {
           break;
         }
         // 不可重试的错误直接抛出
-        if (attempt < retries && this.isRetryable(lastApiCode)) {
+        if (attempt < retries && this.isRetryable(lastError)) {
           await new Promise<void>((resolve) => {
             const waitTimer = setTimeout(resolve, retryInterval);
             taskSignal?.addEventListener(
-              'abort',
+              "abort",
               () => {
                 clearTimeout(waitTimer);
                 resolve();
@@ -549,15 +584,15 @@ export class MoegirlApi {
         }
       } finally {
         clearTimeout(timer);
-        taskSignal?.removeEventListener('abort', onTaskAbort);
+        taskSignal?.removeEventListener("abort", onTaskAbort);
       }
     }
 
     // 任务被手动停止：抛出 AbortError，由上层（runner）识别为手动停止
     if (taskSignal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+      throw new DOMException("Aborted", "AbortError");
     }
-    const error = lastError ?? new Error('请求失败');
+    const error = lastError ?? new Error("请求失败");
     throw new MoegirlRequestError(error, params.action, attempt, {
       method,
       requestParams: merged,

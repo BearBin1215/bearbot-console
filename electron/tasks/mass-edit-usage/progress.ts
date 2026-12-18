@@ -11,9 +11,9 @@
  *
  * 进度文件为 `{userData}/mass-edit-usage-progress.json`。
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { app } from 'electron';
+import fs from "node:fs";
+import path from "node:path";
+import { app } from "electron";
 
 /**
  * 进度文件结构版本
@@ -64,7 +64,7 @@ export interface MassEditUsageProgress {
 
 /** 进度文件路径，须在 app ready 后调用 */
 function getProgressFile(): string {
-  return path.join(app.getPath('userData'), 'mass-edit-usage-progress.json');
+  return path.join(app.getPath("userData"), "mass-edit-usage-progress.json");
 }
 
 /** 创建空白站点进度 */
@@ -95,10 +95,12 @@ export function createProgress(since: string): MassEditUsageProgress {
  */
 export function loadProgress(): MassEditUsageProgress | null {
   try {
-    const data = JSON.parse(fs.readFileSync(getProgressFile(), 'utf8')) as MassEditUsageProgress;
-    const usable = data?.version === PROGRESS_VERSION
-      && typeof data.since === 'string'
-      && typeof data.sites === 'object' && data.sites !== null;
+    const data = JSON.parse(fs.readFileSync(getProgressFile(), "utf8")) as MassEditUsageProgress;
+    const usable =
+      data?.version === PROGRESS_VERSION &&
+      typeof data.since === "string" &&
+      typeof data.sites === "object" &&
+      data.sites !== null;
     return usable ? data : null;
   } catch {
     return null;

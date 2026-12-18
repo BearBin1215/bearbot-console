@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSettingsStore } from '@/stores/settings-store';
-import { useOpacityDraftStore } from '@/stores/opacity-draft-store';
+import { useEffect, useRef, useState } from "react";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useOpacityDraftStore } from "@/stores/opacity-draft-store";
 
 /** 图层 */
 interface BgLayer {
@@ -38,7 +38,7 @@ export default function Background() {
     }
     const timer = setInterval(() => {
       setCurrentIndex((prev) => {
-        if (backgroundMode === 'random') {
+        if (backgroundMode === "random") {
           let next = prev;
           while (next === prev) {
             next = Math.floor(Math.random() * backgroundImages.length);
@@ -51,28 +51,22 @@ export default function Background() {
     return () => clearInterval(timer);
   }, [backgroundImages.length, backgroundInterval, backgroundMode, backgroundFadeDuration]);
 
-  // 图片变化时重置索引
-  useEffect(() => {
-    if (backgroundImages.length > 0 && currentIndex >= backgroundImages.length) {
-      setCurrentIndex(0);
-    }
-  }, [backgroundImages.length, currentIndex]);
-
-  const currentImage = backgroundImages.length > 0 ? (backgroundImages[currentIndex] ?? '') : '';
+  const currentImage =
+    backgroundImages.length > 0 ? (backgroundImages[currentIndex] ?? backgroundImages[0]) : "";
   const imageUrl = currentImage
-    ? `local-file://localhost/?path=${encodeURIComponent(currentImage.replace(/\\/g, '/'))}`
-    : '';
+    ? `local-file://localhost/?path=${encodeURIComponent(currentImage.replace(/\\/g, "/"))}`
+    : "";
 
   // 交叉淡入淡出
   const [layers, setLayers] = useState<BgLayer[]>([]);
-  const currentUrlRef = useRef('');
+  const currentUrlRef = useRef("");
   const idRef = useRef(0);
 
   useEffect(() => {
     // 无图：清空
     if (!imageUrl) {
       if (currentUrlRef.current) {
-        currentUrlRef.current = '';
+        currentUrlRef.current = "";
         setLayers([]);
       }
       return;
@@ -102,18 +96,18 @@ export default function Background() {
     }, backgroundFadeDuration);
 
     return () => clearTimeout(timer);
-  }, [imageUrl]);
+  }, [imageUrl, backgroundFadeDuration]);
 
   if (layers.length === 0) {
     return null;
   }
 
   return (
-    <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden'>
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
       {layers.map((layer) => (
         <div
           key={layer.id}
-          className='absolute inset-0 bg-cover bg-center bg-no-repeat'
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
           style={{
             backgroundImage: `url("${layer.url.replace(/"/g, '\\"')}")`,
             opacity: layer.fading ? 0 : 1,
@@ -122,7 +116,7 @@ export default function Background() {
         />
       ))}
       <div
-        className='absolute inset-0'
+        className="absolute inset-0"
         style={{ backgroundColor: `rgba(255, 255, 255, ${backgroundOpacity / 100})` }}
       />
     </div>

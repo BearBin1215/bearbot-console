@@ -4,8 +4,8 @@
  * 基于 electron-store 封装应用各类持久化数据的读写接口，主进程通过本模块统一管理磁盘状态。
  * 渲染进程通过 IPC 调用本模块完成数据存取，不直接操作 electron-store 实例。
  */
-import Store from 'electron-store';
-import { z } from 'zod';
+import Store from "electron-store";
+import { z } from "zod";
 import type {
   AccountRecord,
   SettingsData,
@@ -13,9 +13,8 @@ import type {
   TaskConfigStoreData,
   TaskRunRecord,
   UserInfo,
-} from '@shared/types';
-import { createDefaultSettings } from '@shared/settings';
-
+} from "@shared/types";
+import { createDefaultSettings } from "@shared/settings";
 
 // #region 应用设置
 
@@ -28,10 +27,10 @@ const settingsDataSchema = z.object({
   codeFont: z.string(),
   backgroundOpacity: z.number().min(0).max(100),
   backgroundInterval: z.number().min(0),
-  backgroundMode: z.enum(['sequential', 'random']),
+  backgroundMode: z.enum(["sequential", "random"]),
   backgroundFadeDuration: z.number().min(0),
 
-  moegirlDomain: z.enum(['mzh.moegirl.org.cn', 'zh.moegirl.org.cn']),
+  moegirlDomain: z.enum(["mzh.moegirl.org.cn", "zh.moegirl.org.cn"]),
   userAgent: z.string(),
   retryCount: z.number().int().min(0),
   retryInterval: z.number().min(0),
@@ -39,17 +38,17 @@ const settingsDataSchema = z.object({
   minRequestInterval: z.number().min(0),
   backgroundImages: z.array(z.string()),
 
-  closeBehavior: z.enum(['minimize', 'exit']),
+  closeBehavior: z.enum(["minimize", "exit"]),
   notifyOnTaskComplete: z.boolean(),
 
   webhookEnabled: z.boolean(),
-  webhookHost: z.enum(['127.0.0.1', '0.0.0.0']),
+  webhookHost: z.enum(["127.0.0.1", "0.0.0.0"]),
   webhookPort: z.number().int().min(1).max(65535),
   webhookToken: z.string(),
 });
 
 const settingsStore = new Store<SettingsData>({
-  name: 'settings',
+  name: "settings",
   defaults: SETTINGS_DEFAULTS,
 });
 
@@ -70,7 +69,8 @@ export function getStorePath(): string {
 export function patchSettings(data: Partial<SettingsData>): string[] {
   const rejected: string[] = [];
   // 注解同时是对齐检查：schema 漏字段或字段输出类型与 SettingsData 不符时编译失败
-  const fieldSchemas: { [K in keyof SettingsData]: z.ZodType<SettingsData[K]> } = settingsDataSchema.shape;
+  const fieldSchemas: { [K in keyof SettingsData]: z.ZodType<SettingsData[K]> } =
+    settingsDataSchema.shape;
   for (const [key, value] of Object.entries(data)) {
     if (fieldSchemas[key as keyof SettingsData]?.safeParse(value).success) {
       settingsStore.set(key, value);
@@ -83,27 +83,26 @@ export function patchSettings(data: Partial<SettingsData>): string[] {
 
 // #endregion
 
-
 // #region 账号
 
 const accountStore = new Store<{ accounts: AccountRecord[] }>({
-  name: 'accounts',
+  name: "accounts",
   defaults: { accounts: [] },
 });
 
 /** 读取全部账号记录（有序，首项为默认账号） */
 export function getAllAccounts(): AccountRecord[] {
-  return accountStore.get('accounts');
+  return accountStore.get("accounts");
 }
 
 /** 写入全部账号记录 */
 export function setAllAccounts(accounts: AccountRecord[]): void {
-  accountStore.set('accounts', accounts);
+  accountStore.set("accounts", accounts);
 }
 
 /** 按 accountId 索引的用户信息缓存 */
 const userStore = new Store<Record<string, UserInfo>>({
-  name: 'user-info',
+  name: "user-info",
   defaults: {},
 });
 
@@ -135,32 +134,30 @@ export function removeUserInfo(accountId: string): void {
 
 // #endregion
 
-
 // #region 应用运行状态
 
 /** 应用运行状态（记录应用最后存活时间，供错过任务检查判定关闭窗口） */
 const appStateStore = new Store<{ lastAliveAt: number }>({
-  name: 'app-state',
+  name: "app-state",
   defaults: { lastAliveAt: 0 },
 });
 
 /** 读取应用最后存活时间（毫秒时间戳，无记录时为 0） */
 export function getLastAliveAt(): number {
-  return appStateStore.get('lastAliveAt');
+  return appStateStore.get("lastAliveAt");
 }
 
 /** 记录应用最后存活时间为当前时间 */
 export function touchLastAliveAt(): void {
-  appStateStore.set('lastAliveAt', Date.now());
+  appStateStore.set("lastAliveAt", Date.now());
 }
 
 // #endregion
 
-
 // #region 任务配置
 
 const taskStore = new Store<TaskConfigStoreData>({
-  name: 'task-config',
+  name: "task-config",
   defaults: { order: [], configs: {} },
 });
 
@@ -176,16 +173,15 @@ export function setTaskConfigStore(data: TaskConfigStoreData): void {
 
 /** 读取单个任务配置（供 runner 按 taskKey 查询） */
 export function getTaskConfig(taskKey: string): TaskConfig | undefined {
-  return taskStore.get('configs')[taskKey];
+  return taskStore.get("configs")[taskKey];
 }
 
 // #endregion
 
-
 // #region 任务执行记录
 
 const taskRunStore = new Store<{ records: TaskRunRecord[] }>({
-  name: 'task-runs',
+  name: "task-runs",
   defaults: { records: [] },
 });
 
@@ -200,15 +196,15 @@ function pruneTaskRuns(records: TaskRunRecord[]): TaskRunRecord[] {
 
 /** 读取全部任务执行记录（同时清理过期记录并回写磁盘） */
 export function getAllTaskRuns(): TaskRunRecord[] {
-  const records = pruneTaskRuns(taskRunStore.get('records'));
-  taskRunStore.set('records', records);
+  const records = pruneTaskRuns(taskRunStore.get("records"));
+  taskRunStore.set("records", records);
   return records;
 }
 
 /** 添加一条任务执行记录（同时清理过期记录） */
 export function addTaskRun(record: TaskRunRecord): void {
-  const records = pruneTaskRuns([...taskRunStore.get('records'), record]);
-  taskRunStore.set('records', records);
+  const records = pruneTaskRuns([...taskRunStore.get("records"), record]);
+  taskRunStore.set("records", records);
 }
 
 // #endregion

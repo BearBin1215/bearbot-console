@@ -1,9 +1,9 @@
-import dayjs from 'dayjs';
-import { countBy, groupBy, mapValues } from 'es-toolkit';
-import type { TaskRunRecord, TaskParamField, TaskParamValues } from '@shared/types';
+import dayjs from "dayjs";
+import { countBy, groupBy, mapValues } from "es-toolkit";
+import type { TaskRunRecord, TaskParamField, TaskParamValues } from "@shared/types";
 
 /** 任务执行统计的时间段选项 */
-export type StatsRange = 'today' | 'week' | 'month';
+export type StatsRange = "today" | "week" | "month";
 
 /** 单个任务在某时间段内的执行统计项 */
 export interface TaskStatItem {
@@ -32,21 +32,21 @@ interface TaskRunStatus {
 }
 
 /** 任务执行状态（aborted 优先计中止，否则 success 计成功，其余计失败） */
-type TaskRunState = 'aborted' | 'success' | 'failed';
+type TaskRunState = "aborted" | "success" | "failed";
 
 /** 执行记录的状态归类（统计聚合与标签展示共用此口径） */
 function statusOf(record: TaskRunRecord): TaskRunState {
   if (record.aborted) {
-    return 'aborted';
+    return "aborted";
   }
-  return record.success ? 'success' : 'failed';
+  return record.success ? "success" : "failed";
 }
 
 /** 各状态的标签展示配置 */
 const RUN_STATUS_META: Record<TaskRunState, TaskRunStatus> = {
-  aborted: { color: 'default', label: '已停止' },
-  success: { color: 'green', label: '成功' },
-  failed: { color: 'red', label: '失败' },
+  aborted: { color: "default", label: "已停止" },
+  success: { color: "green", label: "成功" },
+  failed: { color: "red", label: "失败" },
 };
 
 /** 根据执行记录返回状态标签的颜色与文本（已停止 / 成功 / 失败） */
@@ -75,10 +75,10 @@ export function getMissingRequiredParams(
       continue;
     }
     const v = values?.[field.key];
-    const isMulti = field.type === 'multi-string' || field.type === 'multi-select';
+    const isMulti = field.type === "multi-string" || field.type === "multi-select";
     const hasValue = isMulti
       ? Array.isArray(v) && v.length > 0
-      : v !== undefined && v !== '' && v !== null;
+      : v !== undefined && v !== "" && v !== null;
     if (!hasValue && field.default === undefined) {
       missing.push(field.label);
     }
@@ -87,7 +87,7 @@ export function getMissingRequiredParams(
 }
 
 /** 滚动时间段的毫秒数：本周 7 天、本月 30 天 */
-const ROLLING_MS: Record<Exclude<StatsRange, 'today'>, number> = {
+const ROLLING_MS: Record<Exclude<StatsRange, "today">, number> = {
   week: 7 * 24 * 60 * 60 * 1000,
   month: 30 * 24 * 60 * 60 * 1000,
 };
@@ -99,8 +99,8 @@ const ROLLING_MS: Record<Exclude<StatsRange, 'today'>, number> = {
  * - `week`/`month`：以当前时刻向前滚动的固定天数窗口，与顶部「本周统计」口径一致
  */
 export function getStatsRangeCutoff(range: StatsRange): number {
-  if (range === 'today') {
-    return dayjs().startOf('day').valueOf();
+  if (range === "today") {
+    return dayjs().startOf("day").valueOf();
   }
   return Date.now() - ROLLING_MS[range];
 }

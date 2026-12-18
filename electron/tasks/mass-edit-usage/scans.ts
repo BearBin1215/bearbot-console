@@ -16,13 +16,13 @@
  * `ucprop` 只取 `timestamp` 与 `comment`——加上 `tags` 会为每一行附加相关子查询，
  * 而标签只用于过滤，对结果没有影响。
  */
-import type { QueryRequest } from 'types-mediawiki-params';
-import type { ApiQueryResponse, ApiRecentChange, ApiUserContrib } from 'types-mediawiki-response';
-import type { MoegirlApi } from '../../services/moegirl';
-import type { TaskLogger } from '../../services/tasks/types';
-import { closeWindow } from './progress';
-import type { SiteProgress } from './progress';
-import { toMonthKey } from './time';
+import type { QueryRequest } from "types-mediawiki-params";
+import type { ApiQueryResponse, ApiRecentChange, ApiUserContrib } from "types-mediawiki-response";
+import type { MoegirlApi } from "../../services/moegirl";
+import type { TaskLogger } from "../../services/tasks/types";
+import { closeWindow } from "./progress";
+import type { SiteProgress } from "./progress";
+import { toMonthKey } from "./time";
 
 /**
  * 回溯模式下进度日志的最小输出间隔（毫秒）
@@ -58,7 +58,7 @@ function countIfMassEdit(
   usage: Record<string, number>,
   monthly: Record<string, number>,
 ): boolean {
-  if (!record.user || !record.comment?.includes('MassEdit')) {
+  if (!record.user || !record.comment?.includes("MassEdit")) {
     return false;
   }
   usage[record.user] = (usage[record.user] ?? 0) + 1;
@@ -88,13 +88,13 @@ async function takeNextBatch(
     return false;
   }
   const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-    action: 'query',
-    list: 'allusers',
+    action: "query",
+    list: "allusers",
     // 只枚举至少有过一次编辑的用户，跳过大量从未编辑的注册账号
     auwitheditsonly: true,
     aulimit: batchSize,
     ...(progress.userCursor ? { aufrom: progress.userCursor } : {}),
-  } satisfies QueryRequest<never, 'allusers'>);
+  } satisfies QueryRequest<never, "allusers">);
   progress.batch = (response.query?.allusers ?? []).map((item) => item.name);
   progress.userCursor = response.continue?.aufrom ?? null;
   progress.enumDone = !response.continue;
@@ -158,17 +158,17 @@ export async function scanByUserContribs(
     do {
       signal.throwIfAborted();
       const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-        action: 'query',
-        list: 'usercontribs',
+        action: "query",
+        list: "usercontribs",
         ucuser: progress.batch,
-        ucdir: 'older',
+        ucdir: "older",
         ucstart: until,
         ucend: from,
         // 交给服务端取上限：普通账号 500，具备 apihighlimits 时为 5000
-        uclimit: 'max',
-        ucprop: ['timestamp', 'comment'],
+        uclimit: "max",
+        ucprop: ["timestamp", "comment"],
         ...(cursor ? { uccontinue: cursor } : {}),
-      } satisfies QueryRequest<never, 'usercontribs'>);
+      } satisfies QueryRequest<never, "usercontribs">);
       for (const record of response.query?.usercontribs ?? []) {
         scanned += 1;
         if (countIfMassEdit(record, batchUsage, batchMonthly)) {
@@ -231,17 +231,17 @@ export async function scanByRecentChanges(
   do {
     signal.throwIfAborted();
     const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-      action: 'query',
-      list: 'recentchanges',
+      action: "query",
+      list: "recentchanges",
       // 只统计数据型变更，排除日志类记录
-      rctype: ['edit', 'new'],
-      rcprop: ['user', 'timestamp', 'comment'],
-      rcdir: 'newer',
+      rctype: ["edit", "new"],
+      rcprop: ["user", "timestamp", "comment"],
+      rcdir: "newer",
       rcstart: from,
       rcend: until,
-      rclimit: 'max',
+      rclimit: "max",
       ...(rccontinue ? { rccontinue } : {}),
-    } satisfies QueryRequest<never, 'recentchanges'>);
+    } satisfies QueryRequest<never, "recentchanges">);
     for (const record of response.query?.recentchanges ?? []) {
       scanned += 1;
       if (countIfMassEdit(record, changes, monthly)) {
@@ -258,5 +258,7 @@ export async function scanByRecentChanges(
   persist();
 
   const seconds = Math.round((Date.now() - beginAt) / 1000);
-  logger.info(`【${label}】增量读取完成：扫描${scanned}条最近更改，命中${matched}次（耗时${seconds}秒）`);
+  logger.info(
+    `【${label}】增量读取完成：扫描${scanned}条最近更改，命中${matched}次（耗时${seconds}秒）`,
+  );
 }

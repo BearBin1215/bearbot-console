@@ -33,7 +33,6 @@
   - [跨设备触发](#跨设备触发)
 - [迁移检查清单](#迁移检查清单)
 
-
 ## 快速开始
 
 ### 文件结构
@@ -52,12 +51,12 @@ electron/services/tasks/
 
 ```typescript
 // electron/tasks/my-task.ts
-import type { TaskHandler } from '../services/tasks/types';
+import type { TaskHandler } from "../services/tasks/types";
 
 const myTask: TaskHandler = async ({ api, logger }) => {
   const data = await api.post({
-    action: 'query',
-    meta: 'siteinfo',
+    action: "query",
+    meta: "siteinfo",
   });
 
   logger.info(`站点名称：${data.query.general.sitename}`);
@@ -71,12 +70,12 @@ export default myTask;
 在 [registry.ts](../electron/services/tasks/registry.ts) 中添加
 
 ```typescript
-import myTaskHandler from '../../tasks/my-task';
+import myTaskHandler from "../../tasks/my-task";
 
 export const TASK_REGISTRY: Record<string, TaskEntry> = {
-  'my-task': {
-    defaultName: '我的任务',
-    defaultDescription: '任务描述，显示在界面卡片上',
+  "my-task": {
+    defaultName: "我的任务",
+    defaultDescription: "任务描述，显示在界面卡片上",
     handler: myTaskHandler,
   },
 };
@@ -110,8 +109,8 @@ const myTask: TaskHandler = async ({ api, commonsApi, logger, user, params, sign
 
 ```typescript
 const data = await api.get({
-  action: 'query',
-  titles: '页面名',
+  action: "query",
+  titles: "页面名",
 });
 ```
 
@@ -136,13 +135,13 @@ const data = await api.get({ action: 'query', ... }, { retries: 3, timeout: 6000
 携带 token 发起 POST 请求，自动处理 token 获取和 badtoken 刷新：
 
 ```typescript
-const data = await api.postWithToken('csrf', {
-  action: 'edit',
-  title: '页面名',
-  text: '新内容',
-  summary: '编辑摘要',
+const data = await api.postWithToken("csrf", {
+  action: "edit",
+  title: "页面名",
+  text: "新内容",
+  summary: "编辑摘要",
   bot: true,
-  tags: 'Bot',
+  tags: "Bot",
 });
 ```
 
@@ -153,7 +152,7 @@ const data = await api.postWithToken('csrf', {
 通常直接用 `postWithToken` 即可，仅在需要单独获取 token 时使用：
 
 ```typescript
-const token: string = await api.getToken('csrf');
+const token: string = await api.getToken("csrf");
 ```
 
 #### `getPageSource`
@@ -161,7 +160,7 @@ const token: string = await api.getToken('csrf');
 获取指定页面的源代码：
 
 ```typescript
-const source: string = await api.getPageSource('页面名');
+const source: string = await api.getPageSource("页面名");
 ```
 
 #### `editPage`
@@ -169,10 +168,10 @@ const source: string = await api.getPageSource('页面名');
 编辑页面并保存：
 
 ```typescript
-await api.editPage('页面名', '新的页面全文', '编辑摘要');
+await api.editPage("页面名", "新的页面全文", "编辑摘要");
 
 // 需要单独控制重试/超时时传入第四个参数（同 get/post 的选项）
-await api.editPage('页面名', text, '编辑摘要', { timeout: 60000 });
+await api.editPage("页面名", text, "编辑摘要", { timeout: 60000 });
 ```
 
 - 请求默认携带 `bot: true` 与 `tags: 'Bot'`
@@ -184,18 +183,18 @@ await api.editPage('页面名', text, '编辑摘要', { timeout: 60000 });
 获取指定分类的全部成员，自动处理 `cmcontinue` 分页：
 
 ```typescript
-const members = await api.fetchCategoryMembers('Category:分类名');
+const members = await api.fetchCategoryMembers("Category:分类名");
 for (const member of members) {
   logger.info(member.title);
 }
 
 // 只获取模板和子分类，并同时返回成员类型
 const filteredMembers = await api.fetchCategoryMembers<{ title: string; type: string }>(
-  'Category:分类名',
+  "Category:分类名",
   {
     cmnamespace: [10, 14],
-    cmtype: ['page', 'subcat'],
-    cmprop: ['title', 'type'],
+    cmtype: ["page", "subcat"],
+    cmprop: ["title", "type"],
   },
 );
 ```
@@ -211,7 +210,7 @@ const filteredMembers = await api.fetchCategoryMembers<{ title: string; type: st
 ```typescript
 const allPages: Set<string> = await api.fetchAllPages();
 // 排除重定向
-const allPages: Set<string> = await api.fetchAllPages({ apfilterredir: 'nonredirects' });
+const allPages: Set<string> = await api.fetchAllPages({ apfilterredir: "nonredirects" });
 ```
 
 ### `commonsApi` — 共享站 MoegirlApi 实例
@@ -220,8 +219,8 @@ const allPages: Set<string> = await api.fetchAllPages({ apfilterredir: 'nonredir
 
 ```typescript
 const commonsData = await commonsApi.get({
-  action: 'query',
-  meta: 'siteinfo',
+  action: "query",
+  meta: "siteinfo",
 });
 ```
 
@@ -233,11 +232,11 @@ const commonsData = await commonsApi.get({
 - 参数2的内容在面板中渲染时会进入折叠信息，用于记录大段信息，如完整接口响应等。
 
 ```typescript
-logger.log('一般信息');   // 等同于 logger.info
-logger.info('已更新[[页面名]]');
+logger.log("一般信息"); // 等同于 logger.info
+logger.info("已更新[[页面名]]");
 logger.warn("这是一条'''警告'''信息");
-logger.error('错误信息');
-logger.error('错误信息', JSON.stringify({ foo:"bar" }));
+logger.error("错误信息");
+logger.error("错误信息", JSON.stringify({ foo: "bar" }));
 ```
 
 > 框架会在任务启动和结束时自动输出系统日志（`开始执行任务【名称】`、`【名称】执行完成`、`【名称】执行失败`、`【名称】已手动停止`），任务脚本中无需手动记录起止。
@@ -251,11 +250,11 @@ logger.error('错误信息', JSON.stringify({ foo:"bar" }));
 ```typescript
 // 获取权限列表
 const rights = await user.getRights();
-const hasHightLimits = rights.includes('apihighlimits');
+const hasHightLimits = rights.includes("apihighlimits");
 
 // 获取用户组列表
 const groups = await user.getGroups();
-const isPatroller = groups.includes('patroller');
+const isPatroller = groups.includes("patroller");
 ```
 
 可用于根据当前账号权限动态调整行为的场景，例如根据 `apihighlimits` 权限决定批量请求大小。
@@ -280,10 +279,10 @@ do {
 调用非萌娘百科的外部接口时需使用原生 `fetch`，此时不会自动响应中止，需手动把 `signal` 传入请求参数。`signal` 是标准 [AbortSignal](https://developer.mozilla.org/zh-CN/docs/Web/API/AbortSignal)，手动停止时进行中的请求会立即中断并抛出 `AbortError`，框架捕获后标记任务为“已停止”：
 
 ```typescript
-const res = await fetch('https://example.com/api', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ foo: 'bar' }),
+const res = await fetch("https://example.com/api", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ foo: "bar" }),
   signal, // 传入 signal，手动停止时立即中断请求
 });
 if (!res.ok) {
@@ -312,7 +311,7 @@ await sleep(1000); // 等待 1 秒，可被中断
 // 注册表中声明 params 后，任务函数中读取
 const myTask: TaskHandler = async ({ params, logger }) => {
   const title = params.title;
-  logger.info(`标题：${title}`)
+  logger.info(`标题：${title}`);
 };
 ```
 
@@ -444,15 +443,15 @@ curl -X POST http://127.0.0.1:4765/webhook/my-task \
 
 ### 响应与错误码
 
-| 状态码 | 含义 |
-| --- | --- |
-| `202` | 已受理，任务后台执行（异步模式默认） |
-| `200` | 任务执行完成，响应体为执行结果（`wait: true`） |
-| `400` | 请求体不是合法 JSON 或格式无效 |
-| `401` | 缺少或错误的 Token |
-| `404` | 任务不存在或未开启 Webhook 触发许可 |
-| `413` | 请求体超过大小上限（1MB） |
-| `503` | 服务未就绪（无推送回调，一般不会出现） |
+| 状态码 | 含义                                           |
+| ------ | ---------------------------------------------- |
+| `202`  | 已受理，任务后台执行（异步模式默认）           |
+| `200`  | 任务执行完成，响应体为执行结果（`wait: true`） |
+| `400`  | 请求体不是合法 JSON 或格式无效                 |
+| `401`  | 缺少或错误的 Token                             |
+| `404`  | 任务不存在或未开启 Webhook 触发许可            |
+| `413`  | 请求体超过大小上限（1MB）                      |
+| `503`  | 服务未就绪（无推送回调，一般不会出现）         |
 
 任务正在执行时收到触发不会排队，直接忽略本次请求：同步模式响应 `200` 并返回 `success: false` 与原因，异步模式界面日志中记录忽略。`GET /health` 可无条件探测服务存活。
 

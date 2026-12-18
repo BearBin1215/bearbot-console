@@ -7,16 +7,16 @@
 // #region 设置
 
 /** 关闭窗口行为 */
-export type CloseBehavior = 'minimize' | 'exit';
+export type CloseBehavior = "minimize" | "exit";
 
 /** 萌娘百科请求域名 */
-export type MoegirlDomain = 'mzh.moegirl.org.cn' | 'zh.moegirl.org.cn';
+export type MoegirlDomain = "mzh.moegirl.org.cn" | "zh.moegirl.org.cn";
 
 /** 背景轮播模式 */
-export type BackgroundMode = 'sequential' | 'random';
+export type BackgroundMode = "sequential" | "random";
 
 /** Webhook 服务监听地址 */
-export type WebhookHost = '127.0.0.1' | '0.0.0.0';
+export type WebhookHost = "127.0.0.1" | "0.0.0.0";
 
 /** 应用设置数据（持久化存储形状，主进程 electron-store 与渲染进程 zustand 共用） */
 export interface SettingsData {
@@ -62,7 +62,6 @@ export interface SettingsData {
 
 // #endregion
 
-
 // #region 账号
 
 /** 持久化账号记录，首项为默认账号 */
@@ -95,7 +94,6 @@ export interface Account extends AccountRecord, UserInfo {
 
 // #endregion
 
-
 // #region 任务
 
 /** 任务基础标识（所有涉及任务引用的接口共用） */
@@ -124,12 +122,12 @@ export interface TaskOverrides {
 
 /** 任务参数字段类型 */
 export type TaskParamType =
-  'string' |
-  'number' |
-  'text' |
-  'multi-string' |
-  'select' |
-  'multi-select';
+  | "string"
+  | "number"
+  | "text"
+  | "multi-string"
+  | "select"
+  | "multi-select";
 
 /** Select 下拉框选项 */
 export interface TaskParamOption {
@@ -222,11 +220,10 @@ export interface MissedTaskInfo extends TaskKeyed {
 
 // #endregion
 
-
 // #region 日志
 
 /** 日志级别 */
-export type LogLevel = 'INFO' | 'WARN' | 'ERROR';
+export type LogLevel = "INFO" | "WARN" | "ERROR";
 
 /** 任务日志事件载荷（main → renderer via 'task:log'） */
 export interface TaskLogPayload extends TaskKeyed {
@@ -255,8 +252,6 @@ export interface TaskStatusPayload extends TaskKeyed {
 }
 
 /** task:run 返回结果：成功时无 error，失败时携带错误信息 */
-export type TaskRunResult =
-  | { success: true }
-  | { success: false; error: string };
+export type TaskRunResult = { success: true } | { success: false; error: string };
 
 // #endregion

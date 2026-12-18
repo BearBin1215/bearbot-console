@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "import", "vitest", "jsx-a11y"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+    "typescript/no-explicit-any": "error",
+    "eslint/no-underscore-dangle": [
+      "error",
+      { "allow": ["__APP_NAME__", "__APP_VERSION__", "__dirname"] }
+    ],
+    "import/no-unassigned-import": [
+      "error",
+      { "allow": ["./index.css", "react-js-cron/styles.css", "dayjs/locale/zh-cn"] }
+    ]
+  },
+  "env": {
+    "builtin": true,
+    "es2024": true
+  },
+  "overrides": [
+    {
+      "files": ["electron/**/*.ts", "electron/**/*.js"],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": ["vite.config.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx"],
+      "env": {
+        "browser": true
+      }
+    },
+    {
+      "files": ["test/**/*.ts", "test/**/*.tsx", "test/**/*.spec.ts", "test/**/*.spec.tsx"],
+      "env": {
+        "node": true,
+        "vitest": true
+      }
+    }
+  ],
+  "ignorePatterns": ["coverage/**", "release-alt/**"]
+}

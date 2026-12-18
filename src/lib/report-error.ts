@@ -1,5 +1,5 @@
-import dayjs from 'dayjs';
-import { useLogStore } from '@/stores/log-store';
+import dayjs from "dayjs";
+import { useLogStore } from "@/stores/log-store";
 
 /**
  * 上报渲染进程错误（对齐主进程 logFatalError）
@@ -19,23 +19,25 @@ export function reportRendererError(source: string, err: unknown, extraDetail?: 
   try {
     const message = err instanceof Error ? err.message : String(err);
     const stack = err instanceof Error ? err.stack : undefined;
-    const detail = [stack, extraDetail].filter(Boolean).join('\n\n') || undefined;
+    const detail = [stack, extraDetail].filter(Boolean).join("\n\n") || undefined;
     const fullMessage = `${source}：${message}`;
 
     // 即时呈现到日志面板（内存），白屏兜底重载前用户仍能看到
     useLogStore.getState().addLog({
-      level: 'ERROR',
-      taskKey: '__system__',
+      level: "ERROR",
+      taskKey: "__system__",
       message: fullMessage,
       system: true,
-      time: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+      time: dayjs().format("YYYY-MM-DD HH:mm:ss"),
       ...(detail ? { detail } : {}),
     });
 
     // 持久化到日志文件：复用主进程任务日志链路（失败静默，避免错误处理再抛错）
     void window.ipcRenderer
-      .invoke('log:renderer-error', { message: fullMessage, detail })
-      .catch(() => { /* 上报失败无法再上报，忽略 */ });
+      .invoke("log:renderer-error", { message: fullMessage, detail })
+      .catch(() => {
+        /* 上报失败无法再上报，忽略 */
+      });
   } catch {
     // 错误处理路径自身出错时静默，避免循环
   }

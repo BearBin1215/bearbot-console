@@ -5,8 +5,8 @@
  * 同时累计「每个使用者各用了多少次」与「每个月总共用了多少次」，
  * 结果以 JSON 写入 User:BearBot/MassEditUsage.json
  */
-import type { TaskParamValues } from '@shared/types';
-import type { TaskHandler } from '../../services/tasks/types';
+import type { TaskParamValues } from "@shared/types";
+import type { TaskHandler } from "../../services/tasks/types";
 import {
   clearProgress,
   createProgress,
@@ -14,23 +14,23 @@ import {
   loadProgress,
   openWindow,
   saveProgress,
-} from './progress';
-import type { MassEditUsageProgress } from './progress';
-import { restoreProgress } from './restore';
-import { scanByRecentChanges, scanByUserContribs } from './scans';
-import { formatSiteTime } from './time';
+} from "./progress";
+import type { MassEditUsageProgress } from "./progress";
+import { restoreProgress } from "./restore";
+import { scanByRecentChanges, scanByUserContribs } from "./scans";
+import { formatSiteTime } from "./time";
 
 /** 统计起点：MassEdit 小工具启用时间，往前推一天避免边界缺失 */
-const DEFAULT_SINCE = '2023-04-27T00:00:00Z';
+const DEFAULT_SINCE = "2023-04-27T00:00:00Z";
 
 /** 最近更改保留期的默认天数，取 85 避免边界缺失 */
 export const DEFAULT_RC_MAX_AGE_DAYS = 85;
 
 /** 统计结果写入的目标页面 */
-const TARGET_PAGE = 'User:BearBot/MassEditUsage.json';
+const TARGET_PAGE = "User:BearBot/MassEditUsage.json";
 
 /** 结果页面的编辑摘要 */
-const EDIT_SUMMARY = '自动更新列表';
+const EDIT_SUMMARY = "自动更新列表";
 
 /** 统计结果 JSON 的结构（字段与键名保持结果页面既有格式，另补充月度维度） */
 interface MassEditUsageData {
@@ -102,7 +102,7 @@ function sortRecord(
   record: Record<string, number>,
   compare: (a: [string, number], b: [string, number]) => number,
 ): Record<string, number> {
-  return Object.fromEntries(Object.entries(record).sort(compare));
+  return Object.fromEntries(Object.entries(record).toSorted(compare));
 }
 
 /**
@@ -118,18 +118,18 @@ const massEditUsage: TaskHandler = async ({ api, commonsApi, logger, params, sig
     throw new Error(`统计起点（${since}）必须早于当前时间`);
   }
   /** 单批用户数与 `ucuser` 的多值上限一致，随账号是否具备 apihighlimits 变化 */
-  const batchSize = (await user.getRights()).includes('apihighlimits') ? 500 : 50;
+  const batchSize = (await user.getRights()).includes("apihighlimits") ? 500 : 50;
   const rcMaxAgeDays = resolveRcMaxAgeDays(params.rcMaxAgeDays);
   /** 试运行：仅统计并输出日志，不写入结果页面。未显式配置时保持试运行，避免误写页面 */
-  const dryRun = params.dryRun !== 'false';
-  const reset = params.reset === 'true';
+  const dryRun = params.dryRun !== "false";
+  const reset = params.reset === "true";
   /** 「仅统计最近天数」模式每次都以当前时间重新定位起点，既不续跑，也不接续任何历史累计值 */
   const isRecentWindow = resolveRecentDays(params) > 0;
 
   /** 参与统计的站点，键名沿用结果页面既有格式的 zh / cm */
   const sites = [
-    { key: 'zh', label: '主站', client: api },
-    { key: 'cm', label: '共享站', client: commonsApi },
+    { key: "zh", label: "主站", client: api },
+    { key: "cm", label: "共享站", client: commonsApi },
   ] as const;
 
   // 重置：删除进度文件，下次从统计起点重新累计。若保留旧累计值，会与重扫结果重复计数
@@ -145,7 +145,8 @@ const massEditUsage: TaskHandler = async ({ api, commonsApi, logger, params, sig
   } else if (cached?.since === since) {
     progress = cached;
   } else {
-    progress = (await restoreProgress(api, TARGET_PAGE, since, sites, logger)) ?? createProgress(since);
+    progress =
+      (await restoreProgress(api, TARGET_PAGE, since, sites, logger)) ?? createProgress(since);
   }
 
   const persist = () => saveProgress(progress);
@@ -165,13 +166,23 @@ const massEditUsage: TaskHandler = async ({ api, commonsApi, logger, params, sig
       coveredUpTo = windowUntil;
     }
     // 覆盖点仍在最近更改保留期内时，增量走更轻量的数据源
-    const withinRcRetention = stage.coveredUntil !== null
-      && Date.now() - Date.parse(stage.coveredUntil) <= rcMaxAgeDays * 24 * 60 * 60 * 1000;
+    const withinRcRetention =
+      stage.coveredUntil !== null &&
+      Date.now() - Date.parse(stage.coveredUntil) <= rcMaxAgeDays * 24 * 60 * 60 * 1000;
 
     logger.info(`【${site.label}】统计起始日期：${formatSiteTime(windowStart)}`);
 
     if (withinRcRetention) {
-      await scanByRecentChanges(site.client, site.label, windowStart, windowUntil, stage, persist, logger, signal);
+      await scanByRecentChanges(
+        site.client,
+        site.label,
+        windowStart,
+        windowUntil,
+        stage,
+        persist,
+        logger,
+        signal,
+      );
     } else {
       await scanByUserContribs(
         site.client,
@@ -213,12 +224,12 @@ const massEditUsage: TaskHandler = async ({ api, commonsApi, logger, params, sig
   logger.info(`统计结果：${users.size}名使用者，共${editCount}次 MassEdit 编辑`);
 
   if (dryRun) {
-    logger.info('当前为试运行模式，未写入结果页面');
-    logger.log(JSON.stringify(data, null, '    '));
+    logger.info("当前为试运行模式，未写入结果页面");
+    logger.log(JSON.stringify(data, null, "    "));
     return;
   }
 
-  await api.editPage(TARGET_PAGE, JSON.stringify(data, null, '    '), EDIT_SUMMARY);
+  await api.editPage(TARGET_PAGE, JSON.stringify(data, null, "    "), EDIT_SUMMARY);
   logger.info(`已更新[[${TARGET_PAGE}]]`);
 };
 

@@ -3,7 +3,7 @@
  *
  * 新增或修改 IPC 通道时统一在此维护参数、返回值和事件载荷，避免三端分别声明后发生漂移。
  */
-import { z } from 'zod';
+import { z } from "zod";
 import type {
   Account,
   MissedTaskInfo,
@@ -15,7 +15,7 @@ import type {
   TaskRunRecord,
   TaskRunResult,
   TaskStatusPayload,
-} from './types';
+} from "./types";
 
 /** 渲染进程错误上报载荷 */
 export interface RendererErrorPayload {
@@ -32,29 +32,29 @@ function contract<A extends readonly unknown[], R>(): { args: A; result: R } {
 
 /** 渲染进程调用主进程的通道类型定义（值仅供类型推导，通道名与 Preload 白名单共用此单一来源） */
 export const IPC_INVOKE_MAP = {
-  'settings:get': contract<[], SettingsData>(),
-  'settings:patch': contract<[Partial<SettingsData>], void>(),
-  'settings:open-dir': contract<[], string>(),
-  'settings:select-image': contract<[], string | null>(),
-  'settings:preview-image': contract<[string], void>(),
+  "settings:get": contract<[], SettingsData>(),
+  "settings:patch": contract<[Partial<SettingsData>], void>(),
+  "settings:open-dir": contract<[], string>(),
+  "settings:select-image": contract<[], string | null>(),
+  "settings:preview-image": contract<[string], void>(),
 
-  'task-config:get': contract<[], TaskConfigStoreData>(),
-  'task-config:set': contract<[TaskConfigStoreData], void>(),
-  'task-runs:get': contract<[], TaskRunRecord[]>(),
-  'task:definitions': contract<[], TaskDefinition[]>(),
-  'task:run': contract<[TaskKeyed], TaskRunResult>(),
-  'task:stop': contract<[string], void>(),
-  'task:running': contract<[], string[]>(),
-  'tasks:check-missed': contract<[], MissedTaskInfo[]>(),
-  'log:load': contract<[], TaskLogEvent[]>(),
-  'log:renderer-error': contract<[RendererErrorPayload], void>(),
+  "task-config:get": contract<[], TaskConfigStoreData>(),
+  "task-config:set": contract<[TaskConfigStoreData], void>(),
+  "task-runs:get": contract<[], TaskRunRecord[]>(),
+  "task:definitions": contract<[], TaskDefinition[]>(),
+  "task:run": contract<[TaskKeyed], TaskRunResult>(),
+  "task:stop": contract<[string], void>(),
+  "task:running": contract<[], string[]>(),
+  "tasks:check-missed": contract<[], MissedTaskInfo[]>(),
+  "log:load": contract<[], TaskLogEvent[]>(),
+  "log:renderer-error": contract<[RendererErrorPayload], void>(),
 
-  'accounts:list': contract<[], Account[]>(),
-  'accounts:add': contract<[{ username: string; password: string }], Account>(),
-  'accounts:remove': contract<[string], void>(),
-  'accounts:set-default': contract<[string], void>(),
+  "accounts:list": contract<[], Account[]>(),
+  "accounts:add": contract<[{ username: string; password: string }], Account>(),
+  "accounts:remove": contract<[string], void>(),
+  "accounts:set-default": contract<[string], void>(),
 
-  'webhook:regenerate-token': contract<[], string>(),
+  "webhook:regenerate-token": contract<[], string>(),
 } satisfies Record<string, { args: readonly unknown[]; result: unknown }>;
 
 /** 渲染进程调用主进程的通道类型 */
@@ -62,9 +62,9 @@ export type IpcInvokeMap = typeof IPC_INVOKE_MAP;
 
 /** 主进程推送到渲染进程的事件类型定义 */
 export interface IpcEventMap {
-  'task:log': [payload: TaskLogEvent];
-  'task:status': [payload: TaskStatusPayload];
-  'task:run-record': [record: TaskRunRecord];
+  "task:log": [payload: TaskLogEvent];
+  "task:status": [payload: TaskStatusPayload];
+  "task:run-record": [record: TaskRunRecord];
 }
 
 /** 可调用的 IPC 通道名称 */
@@ -74,27 +74,33 @@ export type IpcInvokeChannel = keyof IpcInvokeMap;
 export type IpcEventChannel = keyof IpcEventMap;
 
 /** 指定调用通道的参数元组 */
-export type IpcInvokeArgs<C extends IpcInvokeChannel> = IpcInvokeMap[C]['args'];
+export type IpcInvokeArgs<C extends IpcInvokeChannel> = IpcInvokeMap[C]["args"];
 
 /** 指定调用通道的返回值 */
-export type IpcInvokeResult<C extends IpcInvokeChannel> = IpcInvokeMap[C]['result'];
+export type IpcInvokeResult<C extends IpcInvokeChannel> = IpcInvokeMap[C]["result"];
 
 /** Preload 允许调用的通道白名单（由通道类型定义派生，无需单独维护） */
 export const IPC_INVOKE_CHANNELS = Object.keys(IPC_INVOKE_MAP) as IpcInvokeChannel[];
 
 /** Preload 允许订阅的事件白名单 */
 export const IPC_EVENT_CHANNELS = [
-  'task:log',
-  'task:status',
-  'task:run-record',
+  "task:log",
+  "task:status",
+  "task:run-record",
 ] as const satisfies readonly IpcEventChannel[];
 
 /** 渲染进程可访问的窄 IPC API */
 export interface IpcRendererApi {
   /** 订阅主进程事件，返回取消订阅函数 */
-  on<C extends IpcEventChannel>(channel: C, listener: (...args: IpcEventMap[C]) => void): () => void;
+  on<C extends IpcEventChannel>(
+    channel: C,
+    listener: (...args: IpcEventMap[C]) => void,
+  ): () => void;
   /** 调用主进程处理器 */
-  invoke<C extends IpcInvokeChannel>(channel: C, ...args: IpcInvokeArgs<C>): Promise<IpcInvokeResult<C>>;
+  invoke<C extends IpcInvokeChannel>(
+    channel: C,
+    ...args: IpcInvokeArgs<C>
+  ): Promise<IpcInvokeResult<C>>;
 }
 
 // #region 调用参数校验
@@ -111,10 +117,12 @@ const taskConfigSchema = z.object({
   enabled: z.boolean(),
   accountId: z.string().optional(),
   webhookEnabled: z.boolean().optional(),
-  overrides: z.object({
-    name: z.string().optional(),
-    description: z.string().optional(),
-  }).optional(),
+  overrides: z
+    .object({
+      name: z.string().optional(),
+      description: z.string().optional(),
+    })
+    .optional(),
   params: taskParamValuesSchema.optional(),
 });
 
@@ -132,29 +140,29 @@ const rendererErrorPayloadSchema: z.ZodType<RendererErrorPayload> = z.object({
 
 /** 各调用通道的参数元组校验 schema（键须覆盖全部通道，由 Record 注解在编译期保证） */
 const INVOKE_ARGS: Record<IpcInvokeChannel, z.ZodType> = {
-  'settings:get': z.tuple([]),
-  'settings:patch': z.tuple([z.record(z.string(), z.unknown())]),
-  'settings:open-dir': z.tuple([]),
-  'settings:select-image': z.tuple([]),
-  'settings:preview-image': z.tuple([z.string()]),
+  "settings:get": z.tuple([]),
+  "settings:patch": z.tuple([z.record(z.string(), z.unknown())]),
+  "settings:open-dir": z.tuple([]),
+  "settings:select-image": z.tuple([]),
+  "settings:preview-image": z.tuple([z.string()]),
 
-  'task-config:get': z.tuple([]),
-  'task-config:set': z.tuple([taskConfigStoreDataSchema]),
-  'task-runs:get': z.tuple([]),
-  'task:definitions': z.tuple([]),
-  'task:run': z.tuple([z.object({ taskKey: z.string() })]),
-  'task:stop': z.tuple([z.string()]),
-  'task:running': z.tuple([]),
-  'tasks:check-missed': z.tuple([]),
-  'log:load': z.tuple([]),
-  'log:renderer-error': z.tuple([rendererErrorPayloadSchema]),
+  "task-config:get": z.tuple([]),
+  "task-config:set": z.tuple([taskConfigStoreDataSchema]),
+  "task-runs:get": z.tuple([]),
+  "task:definitions": z.tuple([]),
+  "task:run": z.tuple([z.object({ taskKey: z.string() })]),
+  "task:stop": z.tuple([z.string()]),
+  "task:running": z.tuple([]),
+  "tasks:check-missed": z.tuple([]),
+  "log:load": z.tuple([]),
+  "log:renderer-error": z.tuple([rendererErrorPayloadSchema]),
 
-  'accounts:list': z.tuple([]),
-  'accounts:add': z.tuple([z.object({ username: z.string(), password: z.string() })]),
-  'accounts:remove': z.tuple([z.string()]),
-  'accounts:set-default': z.tuple([z.string()]),
+  "accounts:list": z.tuple([]),
+  "accounts:add": z.tuple([z.object({ username: z.string(), password: z.string() })]),
+  "accounts:remove": z.tuple([z.string()]),
+  "accounts:set-default": z.tuple([z.string()]),
 
-  'webhook:regenerate-token': z.tuple([]),
+  "webhook:regenerate-token": z.tuple([]),
 };
 
 /** 校验 IPC 调用参数；非法参数在进入主进程业务处理前直接拒绝 */
@@ -166,8 +174,8 @@ export function assertValidIpcInvokeArgs(channel: IpcInvokeChannel, args: unknow
   const issue = result.error.issues[0];
   /** 失败定位：有字段路径时显示 “字段路径：原因”，否则仅显示原因 */
   const detail = issue
-    ? `（${issue.path.map(String).join('.')}${issue.path.length ? '：' : ''}${issue.message}）`
-    : '';
+    ? `（${issue.path.map(String).join(".")}${issue.path.length ? "：" : ""}${issue.message}）`
+    : "";
   throw new TypeError(`IPC 通道 ${channel} 的参数格式无效${detail}`);
 }
 

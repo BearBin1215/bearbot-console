@@ -8,7 +8,7 @@ const SITE_TIMEZONE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 /** 两位数补零 */
 function pad2(value: number): string {
-  return String(value).padStart(2, '0');
+  return String(value).padStart(2, "0");
 }
 
 /**

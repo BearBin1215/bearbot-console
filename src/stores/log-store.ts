@@ -1,6 +1,6 @@
-import { create } from 'zustand';
-import { MAX_LOG_ENTRIES } from '@shared/log';
-import type { LogLevel, TaskLogEvent } from '@shared/types';
+import { create } from "zustand";
+import { MAX_LOG_ENTRIES } from "@shared/log";
+import type { LogLevel, TaskLogEvent } from "@shared/types";
 
 /** 日志条目（内存中展示用，含自增 id） */
 export interface LogEntry {

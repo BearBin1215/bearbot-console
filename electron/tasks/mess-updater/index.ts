@@ -1,14 +1,27 @@
-import type { QueryRequest } from 'types-mediawiki-params';
-import type { ApiPageIdentity, ApiQueryResponse, InfoPageExisting, QueryPage } from 'types-mediawiki-response';
-import type { TaskContext, TaskHandler } from '../../services/tasks/types';
-import type { MoegirlApi, RequestOptions } from '../../services/moegirl';
-import { getAllSettings } from '../../services/store';
-import { deletePages, getPageCount, getPageRevids, iteratePages, upsertPageMetas, upsertPages, type PageRecord } from './page-store';
-import { createMainChecks, createTemplateChecks } from './checks';
-import { MESS_DATA, MessOutput } from './output';
+import type { QueryRequest } from "types-mediawiki-params";
+import type {
+  ApiPageIdentity,
+  ApiQueryResponse,
+  InfoPageExisting,
+  QueryPage,
+} from "types-mediawiki-response";
+import type { TaskContext, TaskHandler } from "../../services/tasks/types";
+import type { MoegirlApi, RequestOptions } from "../../services/moegirl";
+import { getAllSettings } from "../../services/store";
+import {
+  deletePages,
+  getPageCount,
+  getPageRevids,
+  iteratePages,
+  upsertPageMetas,
+  upsertPages,
+  type PageRecord,
+} from "./page-store";
+import { createMainChecks, createTemplateChecks } from "./checks";
+import { MESS_DATA, MessOutput } from "./output";
 
 /** 需要排除的页顶提示模板名称 */
-const EXCLUDED_TOP_TIPS = ['架空历史'];
+const EXCLUDED_TOP_TIPS = ["架空历史"];
 
 /** 检查进度日志的输出间隔（条目数） */
 const LOG_INTERVAL = 20000;
@@ -25,18 +38,17 @@ const LOG_TITLE_LIMIT = 20;
  * `titles=` 查询必定返回身份字段，故这三项取必需；`revisions` / `categories`
  * 受 `rvlimit` / `cllimit` 分页影响可能缺席，保持可选。
  */
-export type ApiResponsePage =
-  QueryPage<'revisions' | 'categories'>
-  & Required<Pick<ApiPageIdentity, 'title' | 'pageid' | 'ns'>>;
+export type ApiResponsePage = QueryPage<"revisions" | "categories"> &
+  Required<Pick<ApiPageIdentity, "title" | "pageid" | "ns">>;
 
 /** 页面同步所需的依赖上下文（便于脱离 TaskContext 单独测试） */
 interface SyncCtx {
   /** 萌百 API 实例 */
   api: MoegirlApi;
   /** 任务日志接口 */
-  logger: TaskContext['logger'];
+  logger: TaskContext["logger"];
   /** 可取消的延时，用于限流退避 */
-  sleep: TaskContext['sleep'];
+  sleep: TaskContext["sleep"];
   /** 应用设置中的请求超时（毫秒），用于推导单页补偿重试的超时 */
   requestTimeout: number;
 }
@@ -52,7 +64,10 @@ interface SyncCtx {
  * @param pageMap 累积页面数据的 Map（以标题为键）
  * @param responsePages API 响应中的页面数组
  */
-export function mergePages(pageMap: Map<string, PageRecord>, responsePages: ApiResponsePage[]): void {
+export function mergePages(
+  pageMap: Map<string, PageRecord>,
+  responsePages: ApiResponsePage[],
+): void {
   for (const page of responsePages) {
     if (page.missing) {
       continue;
@@ -66,12 +81,12 @@ export function mergePages(pageMap: Map<string, PageRecord>, responsePages: ApiR
       const content = revision?.slots?.main?.content;
       // 正文为空串（空页面）时按未返回处理，沿用已有正文与 revid
       if (content && revision?.revid !== undefined) {
-        existing.text = content.replace(/<!--[\s\S]*?-->/g, '');
+        existing.text = content.replace(/<!--[\s\S]*?-->/g, "");
         existing.revid = revision.revid;
       }
       existing.categories.push(...categories);
     } else {
-      const text = page.revisions?.[0]?.slots?.main?.content?.replace(/<!--[\s\S]*?-->/g, '') ?? '';
+      const text = page.revisions?.[0]?.slots?.main?.content?.replace(/<!--[\s\S]*?-->/g, "") ?? "";
       pageMap.set(page.title, {
         title: page.title,
         pageid: page.pageid,
@@ -122,18 +137,21 @@ export interface PageMeta {
  * @param namespace 命名空间编号（0=主空间, 10=模板空间）
  * @returns 标题到页面元数据的映射
  */
-async function fetchNamespaceMeta(api: MoegirlApi, namespace: number): Promise<Map<string, PageMeta>> {
+async function fetchNamespaceMeta(
+  api: MoegirlApi,
+  namespace: number,
+): Promise<Map<string, PageMeta>> {
   const result = new Map<string, PageMeta>();
   let gapcontinue: string | false = false;
   do {
     const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-      action: 'query',
-      generator: 'allpages',
+      action: "query",
+      generator: "allpages",
       gapnamespace: namespace,
-      gaplimit: 'max',
+      gaplimit: "max",
       ...(gapcontinue ? { gapcontinue } : {}),
-      prop: 'info',
-    } satisfies QueryRequest<'info', 'allpages', never, 'allpages'>);
+      prop: "info",
+    } satisfies QueryRequest<"info", "allpages", never, "allpages">);
     // 命名空间为空时接口不返回 query 字段
     for (const page of (response.query?.pages ?? []) as InfoPageExisting[]) {
       result.set(page.title, {
@@ -158,7 +176,10 @@ async function fetchNamespaceMeta(api: MoegirlApi, namespace: number): Promise<M
  * @param dbRevids 本地 DB 的标题到 revid 映射
  * @returns 待补拉标题集合与待删除标题集合
  */
-export function reconcileRevids(apiMeta: Map<string, PageMeta>, dbRevids: Map<string, number>): {
+export function reconcileRevids(
+  apiMeta: Map<string, PageMeta>,
+  dbRevids: Map<string, number>,
+): {
   titlesToFetch: Set<string>;
   titlesToDelete: Set<string>;
 } {
@@ -177,7 +198,6 @@ export function reconcileRevids(apiMeta: Map<string, PageMeta>, dbRevids: Map<st
   }
   return { titlesToFetch, titlesToDelete };
 }
-
 
 // #region 批量补拉
 //
@@ -254,7 +274,10 @@ export class BatchPlanner {
     let bytes = 0;
     for (const title of titles) {
       const size = byteLength(title);
-      if (batch.length > 0 && (batch.length >= MAX_TITLES_PER_REQUEST || bytes + size > this.byteBudget)) {
+      if (
+        batch.length > 0 &&
+        (batch.length >= MAX_TITLES_PER_REQUEST || bytes + size > this.byteBudget)
+      ) {
         yield batch;
         batch = [];
         bytes = 0;
@@ -289,9 +312,9 @@ export interface BatchFetcherOptions {
   /** 萌百 API 实例 */
   api: MoegirlApi;
   /** 任务日志接口 */
-  logger: TaskContext['logger'];
+  logger: TaskContext["logger"];
   /** 可取消的延时，用于限流退避 */
-  sleep: TaskContext['sleep'];
+  sleep: TaskContext["sleep"];
   /** 单页补偿重试的超时时间（毫秒） */
   longPageTimeout: number;
   /** 预估标题正文字节数的函数（取自页面清单的 length） */
@@ -315,7 +338,7 @@ function errorMessage(error: unknown): string {
 
 /** 判断是否为受限页面导致的访问拒绝 */
 function isAccessDenied(error: unknown): boolean {
-  return apiCodeOf(error) === 'accessdenied';
+  return apiCodeOf(error) === "accessdenied";
 }
 
 /** 判断是否为请求超时（超时与链路中断在请求层表现一致，补偿方式相同） */
@@ -331,7 +354,7 @@ function isTimeout(error: unknown): boolean {
 function isThrottled(error: unknown): boolean {
   const apiCode = apiCodeOf(error);
   const status = statusOf(error);
-  return apiCode === 'maxlag' || apiCode === 'ratelimited' || status === 429 || status === 503;
+  return apiCode === "maxlag" || apiCode === "ratelimited" || status === 429 || status === 503;
 }
 
 /**
@@ -364,15 +387,18 @@ async function fetchTitleBatch(
 ): Promise<void> {
   let continueParams: Record<string, unknown> = {};
   do {
-    const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-      action: 'query',
-      prop: ['revisions', 'categories'],
-      titles,
-      rvprop: ['content', 'ids'],
-      rvslots: 'main',
-      cllimit: 'max',
-      ...continueParams,
-    } satisfies QueryRequest<'revisions' | 'categories'>, options);
+    const response: ApiQueryResponse = await api.post<ApiQueryResponse>(
+      {
+        action: "query",
+        prop: ["revisions", "categories"],
+        titles,
+        rvprop: ["content", "ids"],
+        rvslots: "main",
+        cllimit: "max",
+        ...continueParams,
+      } satisfies QueryRequest<"revisions" | "categories">,
+      options,
+    );
     mergePages(pageMap, (response.query?.pages ?? []) as ApiResponsePage[]);
     continueParams = response.continue || {};
   } while (continueParams.clcontinue !== undefined || continueParams.rvcontinue !== undefined);
@@ -444,10 +470,10 @@ export class BatchFetcher {
   private readonly api: MoegirlApi;
 
   /** 任务日志接口 */
-  private readonly logger: TaskContext['logger'];
+  private readonly logger: TaskContext["logger"];
 
   /** 可取消的延时，用于限流退避 */
-  private readonly sleep: TaskContext['sleep'];
+  private readonly sleep: TaskContext["sleep"];
 
   /** 单页补偿重试的超时时间（毫秒） */
   private readonly longPageTimeout: number;
@@ -491,7 +517,11 @@ export class BatchFetcher {
    * @param sink 成功页面的收集器
    * @param throttledAttempts 已因限流重试的次数（内部递归用）
    */
-  async fetch(titles: string[], sink: Map<string, PageRecord>, throttledAttempts = 0): Promise<void> {
+  async fetch(
+    titles: string[],
+    sink: Map<string, PageRecord>,
+    throttledAttempts = 0,
+  ): Promise<void> {
     if (titles.length === 0) {
       return;
     }
@@ -569,7 +599,11 @@ export class BatchFetcher {
    * @param sink 结果收集器
    * @param message 访问拒绝错误的信息
    */
-  private async isolateDenied(titles: string[], sink: Map<string, PageRecord>, message: string): Promise<void> {
+  private async isolateDenied(
+    titles: string[],
+    sink: Map<string, PageRecord>,
+    message: string,
+  ): Promise<void> {
     if (titles.length === 1) {
       this.markDenied(titles[0]);
       return;
@@ -577,7 +611,10 @@ export class BatchFetcher {
     const suspect = guessDeniedTitle(titles, message);
     if (suspect !== undefined) {
       await this.fetch([suspect], sink);
-      await this.fetch(titles.filter((title) => title !== suspect), sink);
+      await this.fetch(
+        titles.filter((title) => title !== suspect),
+        sink,
+      );
       return;
     }
     const [head, tail] = splitBatch(titles, this.byteLength);
@@ -595,7 +632,11 @@ export class BatchFetcher {
    * @param sink 结果收集器
    * @param cause 首次失败的错误
    */
-  private async retrySingle(title: string, sink: Map<string, PageRecord>, cause: unknown): Promise<void> {
+  private async retrySingle(
+    title: string,
+    sink: Map<string, PageRecord>,
+    cause: unknown,
+  ): Promise<void> {
     /** 超时才需要放大超时时间，其它错误用应用设置里的默认值 */
     const options: RequestOptions = { retries: 0 };
     if (isTimeout(cause)) {
@@ -644,7 +685,9 @@ export class BatchFetcher {
   private recordFailure(error: unknown): void {
     this.failureStreak++;
     if (this.failureStreak >= MAX_CONSECUTIVE_FAILURES) {
-      throw new Error(`连续${MAX_CONSECUTIVE_FAILURES}次请求失败，网络可能不可用，本次同步中止`, { cause: error });
+      throw new Error(`连续${MAX_CONSECUTIVE_FAILURES}次请求失败，网络可能不可用，本次同步中止`, {
+        cause: error,
+      });
     }
   }
 
@@ -662,7 +705,9 @@ export class BatchFetcher {
     this.deniedStreak++;
     // 已经成功拉到过页面说明账号有读取权限，连续被拒只可能是标题相邻的敏感页面，按页跳过即可
     if (this.committed === 0 && this.deniedStreak >= MAX_CONSECUTIVE_DENIED) {
-      throw new Error(`连续${MAX_CONSECUTIVE_DENIED}个页面均被拒绝访问，可能当前账号无权读取页面源代码，本次同步中止`);
+      throw new Error(
+        `连续${MAX_CONSECUTIVE_DENIED}个页面均被拒绝访问，可能当前账号无权读取页面源代码，本次同步中止`,
+      );
     }
   }
 
@@ -733,7 +778,6 @@ async function fetchPagesByTitles(
 
 // #endregion
 
-
 /**
  * 将标题列表格式化为日志文本，超出上限时截断
  *
@@ -741,7 +785,10 @@ async function fetchPagesByTitles(
  * @returns 以`、`分隔的`[[标题]]`列表，超出上限时附总数
  */
 function formatTitleList(titles: string[]): string {
-  const shown = titles.slice(0, LOG_TITLE_LIMIT).map((title) => `[[${title}]]`).join('、');
+  const shown = titles
+    .slice(0, LOG_TITLE_LIMIT)
+    .map((title) => `[[${title}]]`)
+    .join("、");
   return titles.length > LOG_TITLE_LIMIT ? `${shown}等${titles.length}个` : shown;
 }
 
@@ -756,7 +803,7 @@ function formatTitleList(titles: string[]): string {
  */
 async function syncPages(ctx: SyncCtx): Promise<void> {
   const { api, logger } = ctx;
-  logger.info('开始拉取页面清单……');
+  logger.info("开始拉取页面清单……");
   const apiMeta = new Map<string, PageMeta>();
   for (const ns of TRACKED_NAMESPACES) {
     const metas = await fetchNamespaceMeta(api, ns);
@@ -768,7 +815,7 @@ async function syncPages(ctx: SyncCtx): Promise<void> {
   logger.info(`页面清单拉取完毕，共${apiMeta.size}个页面`);
   if (apiMeta.size === 0) {
     // 清单为空会把本地库当成“全部页面已删除”，宁可中止也不能误删数据
-    throw new Error('页面清单为空，可能是接口异常，已中止同步以避免误删本地数据');
+    throw new Error("页面清单为空，可能是接口异常，已中止同步以避免误删本地数据");
   }
 
   const dbRevids = getPageRevids();
@@ -788,7 +835,9 @@ async function syncPages(ctx: SyncCtx): Promise<void> {
   }
   if (failed.size > 0) {
     // 失败页面未入库，本轮检查沿用库中旧内容；不在库中的新页面本轮会被跳过，下次运行重新拉取
-    logger.warn(`有${failed.size}个页面本轮未能拉取，检查将使用库中已有内容：${formatTitleList([...failed])}`);
+    logger.warn(
+      `有${failed.size}个页面本轮未能拉取，检查将使用库中已有内容：${formatTitleList([...failed])}`,
+    );
   }
 
   if (titlesToDelete.size > 0) {
@@ -810,10 +859,10 @@ const messUpdater: TaskHandler = async ({ api, logger, signal, sleep }) => {
 
   /** 获取 [[Category:页顶提示模板]] 下的模板名列表（已去除 Template: 前缀） */
   const fetchTopTipTemplates = async (): Promise<string[]> => {
-    const members = await api.fetchCategoryMembers('Category:页顶提示模板', { cmprop: 'title' });
+    const members = await api.fetchCategoryMembers("Category:页顶提示模板", { cmprop: "title" });
     const templates: string[] = [];
     for (const member of members) {
-      const name = member.title.replace('Template:', '');
+      const name = member.title.replace("Template:", "");
       if (!EXCLUDED_TOP_TIPS.includes(name)) {
         templates.push(name);
       }
@@ -826,13 +875,11 @@ const messUpdater: TaskHandler = async ({ api, logger, signal, sleep }) => {
 
   // #endregion
 
-
   // #region 获取页面数据（首次运行等价于全量，之后按 revid 增量）
 
   await syncPages({ api, logger, sleep, requestTimeout: getAllSettings().requestTimeout });
 
   // #endregion
-
 
   // #region 从本地流式读取页面并执行检查
 
@@ -865,7 +912,6 @@ const messUpdater: TaskHandler = async ({ api, logger, signal, sleep }) => {
 
   // #endregion
 
-
   // #region 获取疑似繁体页面名
 
   /**
@@ -880,47 +926,48 @@ const messUpdater: TaskHandler = async ({ api, logger, signal, sleep }) => {
     let gapcontinue: string | false = false;
     do {
       const response: ApiQueryResponse = await api.post<ApiQueryResponse>({
-        action: 'query',
-        prop: 'info',
-        generator: 'allpages',
-        inprop: 'varianttitles',
-        gapfilterredir: 'nonredirects',
-        gaplimit: 'max',
+        action: "query",
+        prop: "info",
+        generator: "allpages",
+        inprop: "varianttitles",
+        gapfilterredir: "nonredirects",
+        gaplimit: "max",
         gapnamespace: namespace,
         ...(gapcontinue ? { gapcontinue } : {}),
-      } satisfies QueryRequest<'info', 'allpages', never, 'allpages'>);
+      } satisfies QueryRequest<"info", "allpages", never, "allpages">);
       gapcontinue = response.continue?.gapcontinue || false;
       // 命名空间为空时接口不返回 query 字段
       for (const page of (response.query?.pages ?? []) as InfoPageExisting[]) {
-        const titleCN = page.varianttitles?.['zh-cn'];
+        const titleCN = page.varianttitles?.["zh-cn"];
         if (
           titleCN &&
           !/[ぁ-んァ-ヶ]/.test(page.title) &&
-          page.title.replace(/^(?:Category|Template):/, '') !== titleCN.replace(/^(?:分类|模板):/, '')
+          page.title.replace(/^(?:Category|Template):/, "") !==
+            titleCN.replace(/^(?:分类|模板):/, "")
         ) {
-          messOutput.addPageToList('疑似繁体页面名', [`:${page.title}`, `→${titleCN}`]);
+          messOutput.addPageToList("疑似繁体页面名", [`:${page.title}`, `→${titleCN}`]);
         }
       }
     } while (gapcontinue);
   };
 
   await fetchVariantTitles(0);
-  logger.info('主名字空间疑似繁体命名检查完毕');
+  logger.info("主名字空间疑似繁体命名检查完毕");
   await fetchVariantTitles(10);
-  logger.info('模板名字空间疑似繁体命名检查完毕');
+  logger.info("模板名字空间疑似繁体命名检查完毕");
   await fetchVariantTitles(14);
-  logger.info('分类空间疑似繁体命名检查完毕');
+  logger.info("分类空间疑似繁体命名检查完毕");
 
   // #endregion
 
   // #region 保存到萌百
 
-  const targetPage = 'User:BearBin/杂物';
-  await api.editPage(targetPage, messOutput.wikitext, '自动更新列表', { timeout: 60000 });
+  const targetPage = "User:BearBin/杂物";
+  await api.editPage(targetPage, messOutput.wikitext, "自动更新列表", { timeout: 60000 });
 
   // #endregion
 
-  logger.info('任务完成');
+  logger.info("任务完成");
 };
 
 export default messUpdater;

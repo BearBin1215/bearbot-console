@@ -1,8 +1,8 @@
-import { Cron } from 'croner';
-import type { TaskConfig } from '@shared/types';
-import { runTask } from './runner';
-import { TASK_REGISTRY } from './registry';
-import type { TaskRunCallbacks } from './types';
+import { Cron } from "croner";
+import type { TaskConfig } from "@shared/types";
+import { runTask } from "./runner";
+import { TASK_REGISTRY } from "./registry";
+import type { TaskRunCallbacks } from "./types";
 
 /**
  * 任务调度器
@@ -43,25 +43,29 @@ class TaskScheduler {
   /** 调度单个任务 */
   private scheduleTask(key: string, cron: string): void {
     try {
-      const job = new Cron(cron, {
-        // 捕获任务回调抛出的异常（含 async rejection），记录日志
-        catch: (err) => {
-          this.callbacks?.sendLog({
-            level: 'ERROR',
-            taskKey: key,
-            message: `任务调度执行异常：${(err as Error).message ?? String(err)}`,
-            system: true,
-          });
+      const job = new Cron(
+        cron,
+        {
+          // 捕获任务回调抛出的异常（含 async rejection），记录日志
+          catch: (err) => {
+            this.callbacks?.sendLog({
+              level: "ERROR",
+              taskKey: key,
+              message: `任务调度执行异常：${(err as Error).message ?? String(err)}`,
+              system: true,
+            });
+          },
         },
-      }, async () => {
-        if (this.callbacks) {
-          await runTask(key, this.callbacks);
-        }
-      });
+        async () => {
+          if (this.callbacks) {
+            await runTask(key, this.callbacks);
+          }
+        },
+      );
       this.jobs.set(key, job);
     } catch (e) {
       this.callbacks?.sendLog({
-        level: 'ERROR',
+        level: "ERROR",
         taskKey: key,
         message: `调度注册失败：${(e as Error).message ?? String(e)}`,
         system: true,

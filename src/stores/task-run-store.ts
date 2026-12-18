@@ -8,8 +8,8 @@
  * 保留窗口：保留最近 90 天的记录，与主进程持久化的保留期一致；
  * 渲染进程在追加时再次裁剪，保证内存中不累积过期记录。
  */
-import { create } from 'zustand';
-import type { TaskRunRecord } from '@shared/types';
+import { create } from "zustand";
+import type { TaskRunRecord } from "@shared/types";
 
 /** 任务执行记录保留天数（与主进程持久化保留期一致） */
 const RETENTION_DAYS = 90;
@@ -36,7 +36,7 @@ export const useTaskRunStore = create<TaskRunStore>((set) => ({
   loaded: false,
 
   loadRecords: async () => {
-    const records = await window.ipcRenderer.invoke('task-runs:get');
+    const records = await window.ipcRenderer.invoke("task-runs:get");
     set({ records, loaded: true });
   },
 

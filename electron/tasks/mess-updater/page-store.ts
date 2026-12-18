@@ -1,6 +1,6 @@
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { app } from 'electron';
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { app } from "electron";
 
 /** 页面存储记录（对应 pages 表的一行） */
 export interface PageRecord {
@@ -23,8 +23,8 @@ let db: DatabaseSync | null = null;
 /** 获取数据库实例。惰性初始化，首次调用时创建表 */
 function getDb(): DatabaseSync {
   if (!db) {
-    db = new DatabaseSync(path.join(app.getPath('userData'), 'mess-updater.db'));
-    db.exec('PRAGMA journal_mode = WAL');
+    db = new DatabaseSync(path.join(app.getPath("userData"), "mess-updater.db"));
+    db.exec("PRAGMA journal_mode = WAL");
     db.exec(`
       CREATE TABLE IF NOT EXISTS pages (
         title TEXT PRIMARY KEY,
@@ -52,7 +52,7 @@ export function upsertPages(pages: PageRecord[]): void {
     INSERT INTO pages (title, pageid, ns, revid, text, categories) VALUES (@title, @pageid, @ns, @revid, @text, @categories)
     ON CONFLICT(title) DO UPDATE SET pageid = @pageid, ns = @ns, revid = @revid, text = @text, categories = @categories
   `);
-  database.exec('BEGIN');
+  database.exec("BEGIN");
   try {
     for (const row of pages) {
       stmt.run({
@@ -64,9 +64,9 @@ export function upsertPages(pages: PageRecord[]): void {
         categories: JSON.stringify(row.categories),
       });
     }
-    database.exec('COMMIT');
+    database.exec("COMMIT");
   } catch (e) {
-    database.exec('ROLLBACK');
+    database.exec("ROLLBACK");
     throw e;
   }
 }
@@ -100,7 +100,7 @@ export function upsertPageMetas(records: PageMetaRecord[]): void {
     INSERT INTO pages (title, pageid, ns, revid, text, categories) VALUES (@title, @pageid, @ns, @revid, '', '[]')
     ON CONFLICT(title) DO UPDATE SET pageid = @pageid, ns = @ns, revid = @revid
   `);
-  database.exec('BEGIN');
+  database.exec("BEGIN");
   try {
     for (const row of records) {
       stmt.run({
@@ -110,9 +110,9 @@ export function upsertPageMetas(records: PageMetaRecord[]): void {
         revid: row.revid,
       });
     }
-    database.exec('COMMIT');
+    database.exec("COMMIT");
   } catch (e) {
-    database.exec('ROLLBACK');
+    database.exec("ROLLBACK");
     throw e;
   }
 }
@@ -133,17 +133,19 @@ export function deletePages(titles: string[]): number {
   /** 单批标题数量上限，避免 SQL 占位符超限 */
   const BATCH = 500;
   let total = 0;
-  database.exec('BEGIN');
+  database.exec("BEGIN");
   try {
     for (let i = 0; i < titles.length; i += BATCH) {
       const batch = titles.slice(i, i + BATCH);
-      const placeholders = batch.map(() => '?').join(',');
-      const info = database.prepare(`DELETE FROM pages WHERE title IN (${placeholders})`).run(...batch);
+      const placeholders = batch.map(() => "?").join(",");
+      const info = database
+        .prepare(`DELETE FROM pages WHERE title IN (${placeholders})`)
+        .run(...batch);
       total += Number(info.changes);
     }
-    database.exec('COMMIT');
+    database.exec("COMMIT");
   } catch (e) {
-    database.exec('ROLLBACK');
+    database.exec("ROLLBACK");
     throw e;
   }
   return total;
@@ -161,7 +163,7 @@ export function deletePages(titles: string[]): number {
 export async function* iteratePages(chunkSize = 2000): AsyncGenerator<PageRecord> {
   const database = getDb();
   const stmt = database.prepare(
-    'SELECT rowid, title, pageid, ns, revid, text, categories FROM pages WHERE rowid > ? ORDER BY rowid LIMIT ?',
+    "SELECT rowid, title, pageid, ns, revid, text, categories FROM pages WHERE rowid > ? ORDER BY rowid LIMIT ?",
   );
   let lastRowid = 0;
   while (true) {
@@ -200,7 +202,7 @@ export async function* iteratePages(chunkSize = 2000): AsyncGenerator<PageRecord
  */
 export function getPageCount(): number {
   const database = getDb();
-  const row = database.prepare('SELECT COUNT(*) as count FROM pages').get() as { count: number };
+  const row = database.prepare("SELECT COUNT(*) as count FROM pages").get() as { count: number };
   return row.count;
 }
 
@@ -213,6 +215,9 @@ export function getPageCount(): number {
  */
 export function getPageRevids(): Map<string, number> {
   const database = getDb();
-  const rows = database.prepare('SELECT title, revid FROM pages').all() as Array<{ title: string; revid: number }>;
+  const rows = database.prepare("SELECT title, revid FROM pages").all() as Array<{
+    title: string;
+    revid: number;
+  }>;
   return new Map(rows.map((row) => [row.title, row.revid]));
 }

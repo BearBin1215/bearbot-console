@@ -1,14 +1,14 @@
-import { chunk } from 'es-toolkit';
-import type { QueryRequest } from 'types-mediawiki-params';
-import type { ApiQueryResponseWithResult, QueryPage } from 'types-mediawiki-response';
-import type { TaskHandler } from '../services/tasks/types';
+import { chunk } from "es-toolkit";
+import type { QueryRequest } from "types-mediawiki-params";
+import type { ApiQueryResponseWithResult, QueryPage } from "types-mediawiki-response";
+import type { TaskHandler } from "../services/tasks/types";
 
 /** 统计目标页面 */
-const TARGET_PAGE = 'User:BearBin/VNData/里界声优条目更新时间';
+const TARGET_PAGE = "User:BearBin/VNData/里界声优条目更新时间";
 /** 统计来源分类 */
-const CATEGORY = 'Category:R-18作品配音演员';
+const CATEGORY = "Category:R-18作品配音演员";
 /** R-18作品声优索引模板，用于解析引退声优 */
-const INDEX_TEMPLATE = 'Template:R-18作品声优索引';
+const INDEX_TEMPLATE = "Template:R-18作品声优索引";
 
 /** 单个条目的最后更新信息 */
 interface CvLastUpdate {
@@ -20,7 +20,12 @@ interface CvLastUpdate {
 
 /** 将页面标题规范化为 MediaWiki 标准格式（首字母大写、下划线转空格），用于标题匹配 */
 function normalizeTitle(title: string): string {
-  return (title.charAt(0).toUpperCase() + title.slice(1)).replaceAll('_', ' ');
+  return (title.charAt(0).toUpperCase() + title.slice(1)).replaceAll("_", " ");
+}
+
+/** 将数字补齐为两位 */
+function padTwoDigits(value: number): string {
+  return String(value).padStart(2, "0");
 }
 
 /**
@@ -46,9 +51,16 @@ function parseRetiredCVs(source: string): Set<string> {
  */
 function formatTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  const datePart = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
-  const timePart = [pad(date.getHours()), pad(date.getMinutes()), pad(date.getSeconds())].join(':');
+  const datePart = [
+    date.getFullYear(),
+    padTwoDigits(date.getMonth() + 1),
+    padTwoDigits(date.getDate()),
+  ].join("-");
+  const timePart = [
+    padTwoDigits(date.getHours()),
+    padTwoDigits(date.getMinutes()),
+    padTwoDigits(date.getSeconds()),
+  ].join(":");
   return `${datePart} ${timePart}`;
 }
 
@@ -70,13 +82,13 @@ const vnCvUpdateTime: TaskHandler = async ({ api, logger, user }) => {
       return await api.getPageSource(INDEX_TEMPLATE);
     } catch {
       logger.warn(`获取${INDEX_TEMPLATE}源代码失败，引退声优将不作斜体标记`);
-      return '';
+      return "";
     }
   };
 
   // 并行获取分类成员与引退声优索引模板源代码
   const [categoryMembers, templateSource] = await Promise.all([
-    api.fetchCategoryMembers(CATEGORY, { cmprop: 'title' }),
+    api.fetchCategoryMembers(CATEGORY, { cmprop: "title" }),
     fetchIndexTemplateSource(),
   ]);
   const cvList = categoryMembers.map((member) => member.title);
@@ -84,16 +96,16 @@ const vnCvUpdateTime: TaskHandler = async ({ api, logger, user }) => {
   logger.info(`获取到${cvList.length}个分类成员、${retiredCVs.size}名引退声优`);
 
   // 分批查询各条目最后修订时间
-  const batchSize = (await user.getRights()).includes('apihighlimits') ? 500 : 50;
+  const batchSize = (await user.getRights()).includes("apihighlimits") ? 500 : 50;
   const lastUpdateData: CvLastUpdate[] = [];
   for (const titleChunk of chunk(cvList, batchSize)) {
     const response = await api.post<ApiQueryResponseWithResult>({
-      action: 'query',
-      prop: 'revisions',
+      action: "query",
+      prop: "revisions",
       titles: titleChunk,
-      rvprop: 'timestamp',
-    } satisfies QueryRequest<'revisions'>);
-    for (const page of (response.query.pages ?? []) as QueryPage<'revisions'>[]) {
+      rvprop: "timestamp",
+    } satisfies QueryRequest<"revisions">);
+    for (const page of (response.query.pages ?? []) as QueryPage<"revisions">[]) {
       const timestamp = page.revisions?.[0]?.timestamp;
       if (page.title && timestamp) {
         lastUpdateData.push({ title: page.title, timestamp });
@@ -109,19 +121,19 @@ const vnCvUpdateTime: TaskHandler = async ({ api, logger, user }) => {
       const item = `[[${title}]]：${formatTimestamp(timestamp)}`;
       return retiredCVs.has(normalizeTitle(title)) ? `* ''${item}''` : `* ${item}`;
     })
-    .join('\n');
+    .join("\n");
 
   // 生成 wikitext 并保存
   const text = [
-    '{{用户 允许他人编辑|[[Template:萌百视觉小说研究会|视研会]]成员}}',
-    '本页面统计[[:Category:R-18作品声优]]内页面的最后更新时间，提示可能需要更新的页面。\n',
-    '您可以使用[[User:BearBin/VNData#VNTools|VNTools]]更新本页面。\n',
+    "{{用户 允许他人编辑|[[Template:萌百视觉小说研究会|视研会]]成员}}",
+    "本页面统计[[:Category:R-18作品声优]]内页面的最后更新时间，提示可能需要更新的页面。\n",
+    "您可以使用[[User:BearBin/VNData#VNTools|VNTools]]更新本页面。\n",
     "引退声优使用''斜体''表示。\n",
     `本页面最后一次由{{User|${user.getUser()}}}更新于~~~~~。\n`,
     listText,
-  ].join('\n');
+  ].join("\n");
 
-  await api.editPage(TARGET_PAGE, text, '自动更新列表');
+  await api.editPage(TARGET_PAGE, text, "自动更新列表");
 };
 
 export default vnCvUpdateTime;
