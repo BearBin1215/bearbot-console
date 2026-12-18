@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { ErrorBoundary as ReactErrorBoundary, type FallbackProps } from 'react-error-boundary';
-import { reportRendererError } from '@/lib/report-error';
+import type { ReactNode } from "react";
+import { ErrorBoundary as ReactErrorBoundary, type FallbackProps } from "react-error-boundary";
+import { reportRendererError } from "@/lib/report-error";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -17,33 +17,33 @@ function Fallback({ error }: FallbackProps) {
   return (
     <div
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
         gap: 16,
-        height: '100vh',
+        height: "100vh",
         padding: 24,
-        textAlign: 'center',
-        color: '#333',
-        fontFamily: 'sans-serif',
+        textAlign: "center",
+        color: "#333",
+        fontFamily: "sans-serif",
       }}
     >
       <div style={{ fontSize: 18, fontWeight: 600 }}>界面出现错误</div>
-      <div style={{ maxWidth: 480, color: '#888', wordBreak: 'break-all' }}>
-        {message || '未知错误'}
+      <div style={{ maxWidth: 480, color: "#888", wordBreak: "break-all" }}>
+        {message || "未知错误"}
       </div>
       <button
-        type='button'
+        type="button"
         onClick={() => window.location.reload()}
         style={{
-          padding: '6px 20px',
+          padding: "6px 20px",
           fontSize: 14,
-          color: '#fff',
-          background: '#1677ff',
-          border: 'none',
+          color: "#fff",
+          background: "#1677ff",
+          border: "none",
           borderRadius: 6,
-          cursor: 'pointer',
+          cursor: "pointer",
         }}
       >
         重新加载
@@ -62,7 +62,9 @@ export default function ErrorBoundary({ children }: ErrorBoundaryProps) {
   return (
     <ReactErrorBoundary
       FallbackComponent={Fallback}
-      onError={(error, info) => reportRendererError('React 渲染错误', error, info.componentStack ?? undefined)}
+      onError={(error, info) =>
+        reportRendererError("React 渲染错误", error, info.componentStack ?? undefined)
+      }
     >
       {children}
     </ReactErrorBoundary>

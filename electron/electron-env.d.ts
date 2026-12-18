@@ -5,7 +5,7 @@ declare const __APP_VERSION__: string;
 
 declare namespace NodeJS {
   interface ProcessEnv {
-    VSCODE_DEBUG?: 'true';
+    VSCODE_DEBUG?: "true";
     APP_ROOT: string;
     VITE_PUBLIC: string;
   }

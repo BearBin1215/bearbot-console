@@ -4,9 +4,9 @@
  * - `TASK_REGISTRY`：任务注册表，存储所有任务的元数据和执行函数
  * - `getTaskDefinitions`：获取所有任务定义，用于 IPC 传输到渲染进程
  */
-import type { TaskDefinition, TaskParamField } from '@shared/types';
-import type { TaskHandler } from './types';
-import taskExample from '../../tasks/task-example';
+import type { TaskDefinition, TaskParamField } from "@shared/types";
+import type { TaskHandler } from "./types";
+import taskExample from "../../tasks/task-example";
 
 /** 任务注册表项（元数据 + 执行函数） */
 interface TaskEntry {
@@ -22,61 +22,61 @@ interface TaskEntry {
 
 /** 任务注册表 */
 export const TASK_REGISTRY: Record<string, TaskEntry> = {
-  'task-example': {
-    defaultName: '示例任务',
-    defaultDescription: '示例任务，获取站点信息、输出日志',
+  "task-example": {
+    defaultName: "示例任务",
+    defaultDescription: "示例任务，获取站点信息、输出日志",
     params: [
       {
-        key: 'greeting',
-        label: '问候对象',
-        type: 'string',
+        key: "greeting",
+        label: "问候对象",
+        type: "string",
         required: true,
-        placeholder: '如：世界',
-        help: '任务开始时输出的问候语对象，留空使用默认值',
+        placeholder: "如：世界",
+        help: "任务开始时输出的问候语对象，留空使用默认值",
       },
       {
-        key: 'number',
-        label: '输入数字',
-        type: 'number',
+        key: "number",
+        label: "输入数字",
+        type: "number",
       },
       {
-        key: 'text',
-        label: '输入文本',
-        type: 'text',
+        key: "text",
+        label: "输入文本",
+        type: "text",
       },
       {
-        key: 'keywords',
-        label: '关键词列表',
-        type: 'multi-string',
-        default: ['默认关键词'],
-        placeholder: '输入后回车添加，支持逗号分隔',
-        help: '多值参数示例，输入的每一项作为一个标签',
+        key: "keywords",
+        label: "关键词列表",
+        type: "multi-string",
+        default: ["默认关键词"],
+        placeholder: "输入后回车添加，支持逗号分隔",
+        help: "多值参数示例，输入的每一项作为一个标签",
       },
       {
-        key: 'mode',
-        label: '执行模式',
-        type: 'select',
-        default: 'normal',
+        key: "mode",
+        label: "执行模式",
+        type: "select",
+        default: "normal",
         options: [
-          { label: '普通', value: 'normal' },
-          { label: '详细', value: 'verbose' },
-          { label: '静默', value: 'silent' },
+          { label: "普通", value: "normal" },
+          { label: "详细", value: "verbose" },
+          { label: "静默", value: "silent" },
         ],
-        help: '单选下拉框示例',
+        help: "单选下拉框示例",
       },
       {
-        key: 'namespaces',
-        label: '命名空间',
-        type: 'multi-select',
-        default: ['0'],
+        key: "namespaces",
+        label: "命名空间",
+        type: "multi-select",
+        default: ["0"],
         options: [
-          { label: '主空间', value: '0' },
-          { label: '讨论', value: '1' },
-          { label: '用户', value: '2' },
-          { label: '模板', value: '10' },
+          { label: "主空间", value: "0" },
+          { label: "讨论", value: "1" },
+          { label: "用户", value: "2" },
+          { label: "模板", value: "10" },
         ],
-        placeholder: '可多选',
-        help: '多选下拉框示例',
+        placeholder: "可多选",
+        help: "多选下拉框示例",
       },
     ],
     handler: taskExample,
@@ -85,10 +85,12 @@ export const TASK_REGISTRY: Record<string, TaskEntry> = {
 
 /** 获取所有任务定义，用于 IPC 传输到渲染进程 */
 export function getTaskDefinitions(): TaskDefinition[] {
-  return Object.entries(TASK_REGISTRY).map(([taskKey, { defaultName, defaultDescription, params }]) => ({
-    taskKey,
-    defaultName,
-    defaultDescription,
-    params,
-  }));
+  return Object.entries(TASK_REGISTRY).map(
+    ([taskKey, { defaultName, defaultDescription, params }]) => ({
+      taskKey,
+      defaultName,
+      defaultDescription,
+      params,
+    }),
+  );
 }

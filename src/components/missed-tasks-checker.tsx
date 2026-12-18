@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { App, Checkbox, Modal } from 'antd';
-import dayjs from 'dayjs';
-import type { MissedTaskInfo } from '@shared/types';
-import { useTaskStore } from '@/stores/task-store';
-import { useTaskRunStore } from '@/stores/task-run-store';
+import { useEffect, useState } from "react";
+import { App, Checkbox, Modal } from "antd";
+import dayjs from "dayjs";
+import type { MissedTaskInfo } from "@shared/types";
+import { useTaskStore } from "@/stores/task-store";
+import { useTaskRunStore } from "@/stores/task-run-store";
 
 /**
  * 错过任务提示
@@ -25,7 +25,7 @@ export default function MissedTasksChecker() {
       return;
     }
     let cancelled = false;
-    void window.ipcRenderer.invoke('tasks:check-missed').then((list) => {
+    void window.ipcRenderer.invoke("tasks:check-missed").then((list) => {
       if (cancelled || list.length === 0) {
         return;
       }
@@ -54,7 +54,7 @@ export default function MissedTasksChecker() {
   /** 补跑勾选的任务：逐个触发主进程执行，运行状态与结果由日志面板展示 */
   const handleRun = () => {
     for (const taskKey of selectedKeys) {
-      void window.ipcRenderer.invoke('task:run', { taskKey });
+      void window.ipcRenderer.invoke("task:run", { taskKey });
     }
     message.success(`已开始执行 ${selectedKeys.length} 个任务`);
     close();
@@ -63,34 +63,36 @@ export default function MissedTasksChecker() {
   return (
     <Modal
       open={missed !== null}
-      title='应用关闭期间可能错过的任务'
+      title="应用关闭期间可能错过的任务"
       width={600}
-      okText='运行选中任务'
-      cancelText='暂不运行'
+      okText="运行选中任务"
+      cancelText="暂不运行"
       onOk={handleRun}
       onCancel={close}
       okButtonProps={{ disabled: selectedKeys.length === 0 }}
     >
-      <div className='flex flex-col gap-2'>
+      <div className="flex flex-col gap-2">
         <Checkbox
           checked={allChecked}
           indeterminate={selectedKeys.length > 0 && !allChecked}
-          onChange={(e) => setSelectedKeys(e.target.checked && missed ? missed.map((m) => m.taskKey) : [])}
+          onChange={(e) =>
+            setSelectedKeys(e.target.checked && missed ? missed.map((m) => m.taskKey) : [])
+          }
         >
           全选
         </Checkbox>
-        <div className='flex flex-col gap-1 max-h-[50vh] overflow-y-auto'>
+        <div className="flex flex-col gap-1 max-h-[50vh] overflow-y-auto">
           {(missed ?? []).map((m) => (
             <Checkbox
               key={m.taskKey}
               checked={selectedKeys.includes(m.taskKey)}
               onChange={(e) => toggleTask(m.taskKey, e.target.checked)}
             >
-              <span className='font-medium'>{m.taskName}</span>
-              <span className='text-gray-500'>
-                {' 预期 '}
-                {dayjs(m.lastExpectedTime).format('MM-DD HH:mm')}
-                （上次执行 {m.lastRunTime ? dayjs(m.lastRunTime).format('MM-DD HH:mm') : '无'}）
+              <span className="font-medium">{m.taskName}</span>
+              <span className="text-gray-500">
+                {" 预期 "}
+                {dayjs(m.lastExpectedTime).format("MM-DD HH:mm")}
+                （上次执行 {m.lastRunTime ? dayjs(m.lastRunTime).format("MM-DD HH:mm") : "无"}）
               </span>
             </Checkbox>
           ))}

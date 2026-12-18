@@ -1,10 +1,32 @@
-import { useEffect, useState } from 'react';
-import { Button, Input, Slider } from 'antd';
-import { SettingOutlined } from '@ant-design/icons';
-import { useSettingsStore } from '@/stores/settings-store';
-import { useOpacityDraftStore } from '@/stores/opacity-draft-store';
-import SettingItem from './setting-item';
-import BackgroundSettings from './background-settings';
+import { useState } from "react";
+import { Button, Input, Slider } from "antd";
+import { SettingOutlined } from "@ant-design/icons";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useOpacityDraftStore } from "@/stores/opacity-draft-store";
+import SettingItem from "./setting-item";
+import BackgroundSettings from "./background-settings";
+
+interface FontInputProps {
+  /** 已保存的字体设置 */
+  value: string;
+  /** 提交字体草稿 */
+  onCommit: (value: string) => void;
+}
+
+/** 字体设置输入框：保存值变化时由 key 重新挂载，以同步外部更新 */
+function FontInput({ value, onCommit }: FontInputProps) {
+  const [draft, setDraft] = useState(value);
+
+  return (
+    <Input
+      className="w-60!"
+      placeholder="CSS font-family 值"
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => onCommit(draft)}
+    />
+  );
+}
 
 /** 界面相关设置（字体、背景） */
 export default function InterfaceSettings() {
@@ -19,48 +41,27 @@ export default function InterfaceSettings() {
   const opacityDraft = useOpacityDraftStore((s) => s.draft);
   const setOpacityDraft = useOpacityDraftStore((s) => s.setDraft);
 
-  const [uiFontDraft, setUiFontDraft] = useState(uiFont);
-  const [codeFontDraft, setCodeFontDraft] = useState(codeFont);
   const [bgSettingsOpen, setBgSettingsOpen] = useState(false);
-
-  // 外部更新时同步 draft 状态
-  useEffect(() => { setUiFontDraft(uiFont); }, [uiFont]);
-  useEffect(() => { setCodeFontDraft(codeFont); }, [codeFont]);
 
   return (
     <>
-      <SettingItem label='界面字体'>
-        <Input
-          className='w-60!'
-          placeholder='CSS font-family 值'
-          value={uiFontDraft}
-          onChange={(e) => setUiFontDraft(e.target.value)}
-          onBlur={() => setUiFont(uiFontDraft)}
-        />
+      <SettingItem label="界面字体">
+        <FontInput key={uiFont} value={uiFont} onCommit={setUiFont} />
       </SettingItem>
-      <SettingItem label='日志字体'>
-        <Input
-          className='w-60!'
-          placeholder='CSS font-family 值'
-          value={codeFontDraft}
-          onChange={(e) => setCodeFontDraft(e.target.value)}
-          onBlur={() => setCodeFont(codeFontDraft)}
-        />
+      <SettingItem label="日志字体">
+        <FontInput key={codeFont} value={codeFont} onCommit={setCodeFont} />
       </SettingItem>
-      <SettingItem label='背景图片'>
-        <div className='flex items-center gap-2'>
-          <span className='text-sm text-gray-500'>
-            {backgroundImages.length > 0 ? `${backgroundImages.length} 张图片` : '未设置'}
+      <SettingItem label="背景图片">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-gray-500">
+            {backgroundImages.length > 0 ? `${backgroundImages.length} 张图片` : "未设置"}
           </span>
-          <Button
-            icon={<SettingOutlined />}
-            onClick={() => setBgSettingsOpen(true)}
-          >
+          <Button icon={<SettingOutlined />} onClick={() => setBgSettingsOpen(true)}>
             设置
           </Button>
         </div>
       </SettingItem>
-      <SettingItem label='背景透明度'>
+      <SettingItem label="背景透明度">
         <Slider
           min={0}
           max={100}
@@ -70,7 +71,7 @@ export default function InterfaceSettings() {
             setBackgroundOpacity(v);
             setOpacityDraft(null);
           }}
-          className='w-full'
+          className="w-full"
         />
       </SettingItem>
 

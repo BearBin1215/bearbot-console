@@ -1,36 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  Button,
-  Divider,
-  Form,
-  InputNumber,
-  Modal,
-  Radio,
-  Tooltip,
-} from 'antd';
-import {
-  DeleteOutlined,
-  EyeOutlined,
-  HolderOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import type { DragEndEvent } from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import Draggable, { type DraggableData, type DraggableEvent } from 'react-draggable';
-import { reorderById } from '@/lib/dnd-utils';
-import { useSettingsStore } from '@/stores/settings-store';
+import { useEffect, useRef, useState } from "react";
+import { Button, Divider, Form, InputNumber, Modal, Radio, Tooltip } from "antd";
+import { DeleteOutlined, EyeOutlined, HolderOutlined, PlusOutlined } from "@ant-design/icons";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import Draggable, { type DraggableData, type DraggableEvent } from "react-draggable";
+import { reorderById } from "@/lib/dnd-utils";
+import { useSettingsStore } from "@/stores/settings-store";
+
+/** 在系统预览器中打开本地背景图 */
+function previewImage(filePath: string): void {
+  void window.ipcRenderer.invoke("settings:preview-image", filePath);
+}
 
 /** 可排序的图片项 */
 function SortableImageItem({
@@ -42,14 +24,9 @@ function SortableImageItem({
   onRemove: () => void;
   onView: () => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: path });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: path,
+  });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -61,35 +38,24 @@ function SortableImageItem({
     <div
       ref={setNodeRef}
       style={style}
-      className='flex items-center justify-between border-b border-gray-200 px-2 py-1.5 last:border-b-0'
+      className="flex items-center justify-between border-b border-gray-200 px-2 py-1.5 last:border-b-0"
     >
-      <div className='flex items-center gap-2 overflow-hidden'>
+      <div className="flex items-center gap-2 overflow-hidden">
         <Button
-          type='text'
-          size='small'
+          type="text"
+          size="small"
           icon={<HolderOutlined />}
-          className='cursor-grab shrink-0'
+          className="cursor-grab shrink-0"
           {...attributes}
           {...listeners}
         />
-        <span className='truncate text-sm'>{path}</span>
+        <span className="truncate text-sm">{path}</span>
       </div>
-      <div className='flex shrink-0 items-center'>
-        <Tooltip title='查看'>
-          <Button
-            type='text'
-            size='small'
-            icon={<EyeOutlined />}
-            onClick={onView}
-          />
+      <div className="flex shrink-0 items-center">
+        <Tooltip title="查看">
+          <Button type="text" size="small" icon={<EyeOutlined />} onClick={onView} />
         </Tooltip>
-        <Button
-          type='text'
-          size='small'
-          danger
-          icon={<DeleteOutlined />}
-          onClick={onRemove}
-        />
+        <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={onRemove} />
       </div>
     </div>
   );
@@ -123,18 +89,19 @@ export default function BackgroundSettings({ open, onClose }: BackgroundSettings
     }
   }, [open, backgroundInterval, backgroundMode, backgroundFadeDuration, form]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  const handleFormChange = (_changed: Record<string, unknown>, allValues: Record<string, unknown>) => {
-    if ('backgroundInterval' in allValues) {
+  const handleFormChange = (
+    _changed: Record<string, unknown>,
+    allValues: Record<string, unknown>,
+  ) => {
+    if ("backgroundInterval" in allValues) {
       setBackgroundInterval((allValues.backgroundInterval as number) * 1000);
     }
-    if ('backgroundMode' in allValues) {
-      setBackgroundMode(allValues.backgroundMode as 'sequential' | 'random');
+    if ("backgroundMode" in allValues) {
+      setBackgroundMode(allValues.backgroundMode as "sequential" | "random");
     }
-    if ('backgroundFadeDuration' in allValues) {
+    if ("backgroundFadeDuration" in allValues) {
       setBackgroundFadeDuration((allValues.backgroundFadeDuration as number) * 1000);
     }
   };
@@ -147,7 +114,7 @@ export default function BackgroundSettings({ open, onClose }: BackgroundSettings
   };
 
   const handleAddImage = async () => {
-    const filePath = await window.ipcRenderer.invoke('settings:select-image');
+    const filePath = await window.ipcRenderer.invoke("settings:select-image");
     if (filePath && !backgroundImages.includes(filePath)) {
       setBackgroundImages([...backgroundImages, filePath]);
     }
@@ -155,10 +122,6 @@ export default function BackgroundSettings({ open, onClose }: BackgroundSettings
 
   const handleRemoveImage = (index: number) => {
     setBackgroundImages(backgroundImages.filter((_, i) => i !== index));
-  };
-
-  const handleView = (filePath: string) => {
-    window.ipcRenderer.invoke('settings:preview-image', filePath);
   };
 
   // #region 弹窗拖拽相关逻辑
@@ -189,7 +152,7 @@ export default function BackgroundSettings({ open, onClose }: BackgroundSettings
     <Modal
       title={
         <div
-          style={{ width: '100%', cursor: 'move' }}
+          style={{ width: "100%", cursor: "move" }}
           onMouseEnter={() => setDragDisabled(false)}
           onMouseLeave={() => setDragDisabled(true)}
         >
@@ -202,105 +165,65 @@ export default function BackgroundSettings({ open, onClose }: BackgroundSettings
       mask={false}
       width={640}
       modalRender={(node) => (
-        <Draggable
-          disabled={dragDisabled}
-          bounds={bounds}
-          nodeRef={dragRef}
-          onStart={onDragStart}
-        >
+        <Draggable disabled={dragDisabled} bounds={bounds} nodeRef={dragRef} onStart={onDragStart}>
           <div ref={dragRef}>{node}</div>
         </Draggable>
       )}
     >
-      <div className='mb-2 flex items-center justify-between'>
-        <span className='text-sm font-medium'>图片列表</span>
-        <Button
-          size='small'
-          icon={<PlusOutlined />}
-          onClick={handleAddImage}
-        >
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm font-medium">图片列表</span>
+        <Button size="small" icon={<PlusOutlined />} onClick={handleAddImage}>
           添加图片
         </Button>
       </div>
       {backgroundImages.length > 0 ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={backgroundImages}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className='rounded border border-ant'>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={backgroundImages} strategy={verticalListSortingStrategy}>
+            <div className="rounded border border-ant">
               {backgroundImages.map((path, index) => (
                 <SortableImageItem
                   key={path}
                   path={path}
                   onRemove={() => handleRemoveImage(index)}
-                  onView={() => handleView(path)}
+                  onView={() => previewImage(path)}
                 />
               ))}
             </div>
           </SortableContext>
         </DndContext>
       ) : (
-        <div className='rounded border border-ant p-4 text-center text-gray-400'>
+        <div className="rounded border border-ant p-4 text-center text-gray-400">
           暂无背景图片，点击"添加图片"选择
         </div>
       )}
 
-      <Divider size='medium' />
+      <Divider size="medium" />
 
       <Form
         form={form}
-        layout='horizontal'
+        layout="horizontal"
         labelCol={{ span: 5 }}
         wrapperCol={{ span: 19 }}
         onValuesChange={handleFormChange}
         initialValues={{
-          backgroundMode: 'sequential',
+          backgroundMode: "sequential",
           backgroundInterval: 600,
           backgroundFadeDuration: 1,
         }}
       >
-        <Form.Item
-          label='轮播模式'
-          name='backgroundMode'
-          className='mb-2!'
-        >
+        <Form.Item label="轮播模式" name="backgroundMode" className="mb-2!">
           <Radio.Group>
-            <Radio value='sequential'>顺序</Radio>
-            <Radio value='random'>随机</Radio>
+            <Radio value="sequential">顺序</Radio>
+            <Radio value="random">随机</Radio>
           </Radio.Group>
         </Form.Item>
 
-        <Form.Item
-          label='轮播间隔'
-          name='backgroundInterval'
-          className='mb-2!'
-        >
-          <InputNumber
-            min={1}
-            max={86400}
-            suffix='秒'
-            className='w-32!'
-            controls={false}
-          />
+        <Form.Item label="轮播间隔" name="backgroundInterval" className="mb-2!">
+          <InputNumber min={1} max={86400} suffix="秒" className="w-32!" controls={false} />
         </Form.Item>
 
-        <Form.Item
-          label='过渡时长'
-          name='backgroundFadeDuration'
-          className='mb-2!'
-        >
-          <InputNumber
-            min={0}
-            max={60}
-            suffix='秒'
-            className='w-32!'
-            controls={false}
-          />
+        <Form.Item label="过渡时长" name="backgroundFadeDuration" className="mb-2!">
+          <InputNumber min={0} max={60} suffix="秒" className="w-32!" controls={false} />
         </Form.Item>
       </Form>
     </Modal>

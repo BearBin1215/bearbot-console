@@ -4,7 +4,7 @@
  * 与主进程共享的类型放在 @shared/types，此处仅保留渲染进程专属类型
  * （TaskInfo：合并后的完整任务信息，用于 UI 展示）。
  */
-import type { TaskDefinition, TaskParamValues } from '@shared/types';
+import type { TaskDefinition, TaskParamValues } from "@shared/types";
 
 /** 任务完整信息（用于 UI 展示，合并 definition + config） */
 export interface TaskInfo extends TaskDefinition {

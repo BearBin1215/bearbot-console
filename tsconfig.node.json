@@ -11,10 +11,15 @@
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
     "paths": {
-      "@shared/*": [
-        "./shared/*"
-      ]
+      "@shared/*": ["./shared/*"]
     }
   },
-  "include": ["electron", "shared", "vite.config.ts", "vite.config.web.ts", "vitest.config.ts", "package.json"]
+  "include": [
+    "electron",
+    "shared",
+    "vite.config.ts",
+    "vite.config.web.ts",
+    "vitest.config.ts",
+    "package.json"
+  ]
 }

@@ -9,24 +9,21 @@
  * 生命周期：主进程启动时按设置拉起，设置变更（开关/地址/端口）时由 IPC 处理器
  * 调用 applySettings 增量调整（地址或端口变化时重启），应用退出时调用 stop 清理。
  */
-import { Hono } from 'hono';
-import { bearerAuth } from 'hono/bearer-auth';
-import { bodyLimit } from 'hono/body-limit';
-import { serve, type ServerType } from '@hono/node-server';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { z } from 'zod';
-import type { SettingsData } from '@shared/types';
-import { getAllSettings, patchSettings, getTaskConfig } from '../store';
-import { TASK_REGISTRY } from './registry';
-import { runTask } from './runner';
-import type { TaskRunCallbacks } from './types';
+import { Hono } from "hono";
+import { bearerAuth } from "hono/bearer-auth";
+import { bodyLimit } from "hono/body-limit";
+import { serve, type ServerType } from "@hono/node-server";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import type { SettingsData } from "@shared/types";
+import { getAllSettings, patchSettings, getTaskConfig } from "../store";
+import { TASK_REGISTRY } from "./registry";
+import { runTask } from "./runner";
+import type { TaskRunCallbacks } from "./types";
 
 /** webhook 请求体 schema：params 覆盖任务参数（仅注册表声明字段生效），wait 控制是否同步等待结果 */
 const webhookBodySchema = z.object({
-  params: z.record(
-    z.string(),
-    z.union([z.string(), z.number(), z.array(z.string())]),
-  ).optional(),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string())])).optional(),
   wait: z.boolean().optional(),
 });
 
@@ -40,7 +37,7 @@ interface WebhookTarget {
 
 /** 生成随机 Webhook Token（24 字节熵，base64url 编码） */
 function generateToken(): string {
-  return randomBytes(24).toString('base64url');
+  return randomBytes(24).toString("base64url");
 }
 
 /** 常数时间比较两个 token，避免时序攻击泄露前缀 */
@@ -75,19 +72,22 @@ class WebhookServer {
   /** Hono 应用实例；鉴权与任务解析均在请求时动态读取，Token 重新生成后无需重启即生效 */
   private app = new Hono()
     // Bearer Token 鉴权：仅 /webhook/* 路径需要，/health 保持无鉴权
-    .use('/webhook/*', bearerAuth({
-      verifyToken: (token) => {
-        const expected = getAllSettings().webhookToken;
-        return expected !== '' && tokenEquals(token, expected);
-      },
-    }))
-    .use('/webhook/*', bodyLimit({ maxSize: WEBHOOK_BODY_LIMIT_BYTES }))
-    .get('/health', (c) => c.json({ status: 'ok' }))
-    .post('/webhook/:taskKey', async (c) => {
-      const taskKey = c.req.param('taskKey');
+    .use(
+      "/webhook/*",
+      bearerAuth({
+        verifyToken: (token) => {
+          const expected = getAllSettings().webhookToken;
+          return expected !== "" && tokenEquals(token, expected);
+        },
+      }),
+    )
+    .use("/webhook/*", bodyLimit({ maxSize: WEBHOOK_BODY_LIMIT_BYTES }))
+    .get("/health", (c) => c.json({ status: "ok" }))
+    .post("/webhook/:taskKey", async (c) => {
+      const taskKey = c.req.param("taskKey");
       // 任务必须在注册表中且显式开启 webhook 触发；未开启时与不存在同样返回 404，不暴露任务存在性
       if (!TASK_REGISTRY[taskKey] || !getTaskConfig(taskKey)?.webhookEnabled) {
-        return c.json({ error: '任务不存在或未开放 Webhook 触发' }, 404);
+        return c.json({ error: "任务不存在或未开放 Webhook 触发" }, 404);
       }
 
       // 解析请求体；空 body 视为无覆盖参数的纯触发
@@ -98,23 +98,23 @@ class WebhookServer {
         try {
           parsedJson = JSON.parse(raw);
         } catch {
-          return c.json({ error: '请求体不是合法的 JSON' }, 400);
+          return c.json({ error: "请求体不是合法的 JSON" }, 400);
         }
         const parsed = webhookBodySchema.safeParse(parsedJson);
         if (!parsed.success) {
-          return c.json({ error: '请求体格式无效' }, 400);
+          return c.json({ error: "请求体格式无效" }, 400);
         }
         body = parsed.data;
       }
 
       const callbacks = this.callbacks;
       if (!callbacks) {
-        return c.json({ error: '服务未就绪' }, 503);
+        return c.json({ error: "服务未就绪" }, 503);
       }
       callbacks.sendLog({
-        level: 'INFO',
+        level: "INFO",
         taskKey,
-        message: '收到 Webhook 触发请求',
+        message: "收到 Webhook 触发请求",
         system: true,
       });
 
@@ -126,7 +126,7 @@ class WebhookServer {
       // 异步模式：立即返回 202，任务后台执行；rejection（如登录检查抛错）记录系统日志
       runTask(taskKey, callbacks, body.params).catch((err) => {
         callbacks.sendLog({
-          level: 'ERROR',
+          level: "ERROR",
           taskKey,
           message: `Webhook 触发执行失败：${(err as Error)?.message ?? String(err)}`,
           system: true,
@@ -151,7 +151,9 @@ class WebhookServer {
     const { webhookEnabled: enabled, webhookHost: host, webhookPort: port } = settings;
     // 入队前先隔离链上历史错误，避免前序 rejection 使后续回调被永久跳过；
     // 本次操作错误仍通过 run 向调用方传播，但不再污染链（链上以吞错副本为准）
-    const run = this.pending.catch(() => {}).then(() => this.applySettingsSerial(enabled, { host, port }));
+    const run = this.pending
+      .catch(() => {})
+      .then(() => this.applySettingsSerial(enabled, { host, port }));
     this.pending = run.catch(() => {});
     return run;
   }
@@ -169,10 +171,18 @@ class WebhookServer {
       this.lastFailed = null;
       return;
     }
-    if (this.running && this.running.target.host === target.host && this.running.target.port === target.port) {
+    if (
+      this.running &&
+      this.running.target.host === target.host &&
+      this.running.target.port === target.port
+    ) {
       return;
     }
-    if (this.lastFailed && this.lastFailed.target.host === target.host && this.lastFailed.target.port === target.port) {
+    if (
+      this.lastFailed &&
+      this.lastFailed.target.host === target.host &&
+      this.lastFailed.target.port === target.port
+    ) {
       if (Date.now() - this.lastFailed.at < START_RETRY_COOLDOWN_MS) {
         return;
       }
@@ -192,16 +202,19 @@ class WebhookServer {
       }
       const server = serve({ fetch: this.app.fetch, port, hostname: host });
       await new Promise<void>((resolve, reject) => {
-        server.once('listening', resolve);
-        server.once('error', reject);
+        server.once("listening", resolve);
+        server.once("error", reject);
       });
       // 启动成功后清除失败记录，避免冷却期判断依赖过期的失败配置
       this.lastFailed = null;
       this.running = { server, target };
-      this.log('INFO', `Webhook 服务已启动：http://${host}:${port}`);
+      this.log("INFO", `Webhook 服务已启动：http://${host}:${port}`);
     } catch (err) {
       // 启动失败（端口占用、token 兜底写盘失败等）仅记录日志，不影响应用其余功能（调度、手动执行照常）
-      this.log('ERROR', `Webhook 服务启动失败（${host}:${port}）：${(err as Error)?.message ?? String(err)}`);
+      this.log(
+        "ERROR",
+        `Webhook 服务启动失败（${host}:${port}）：${(err as Error)?.message ?? String(err)}`,
+      );
       // 记录失败配置与时间
       this.lastFailed = { target, at: Date.now() };
     }
@@ -229,16 +242,16 @@ class WebhookServer {
     const stoppedAt = `${target.host}:${target.port}`;
     this.running = null;
     // ServerType 联合类型含 Http2Server（无此方法），HTTP/1.1 server 才有；in 收窄后调用
-    if ('closeAllConnections' in server) {
+    if ("closeAllConnections" in server) {
       server.closeAllConnections();
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    this.log('INFO', `Webhook 服务已停止（${stoppedAt}）`);
+    this.log("INFO", `Webhook 服务已停止（${stoppedAt}）`);
   }
 
   /** 发送 Webhook 服务的系统日志（复用任务日志通道，taskKey 固定系统标识） */
-  private log(level: 'INFO' | 'WARN' | 'ERROR', message: string): void {
-    this.callbacks?.sendLog({ level, taskKey: '__system__', message, system: true });
+  private log(level: "INFO" | "WARN" | "ERROR", message: string): void {
+    this.callbacks?.sendLog({ level, taskKey: "__system__", message, system: true });
   }
 }
 

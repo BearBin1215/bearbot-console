@@ -12,7 +12,7 @@
  *   webhook-server 一致的生命周期系统日志，不真正监听端口
  * - 不会产生任何真实网络请求
  */
-import dayjs from 'dayjs';
+import dayjs from "dayjs";
 import type {
   IpcEventChannel,
   IpcEventMap,
@@ -20,8 +20,14 @@ import type {
   IpcInvokeChannel,
   IpcInvokeResult,
   IpcRendererApi,
-} from '@shared/ipc';
-import type { Account, SettingsData, TaskConfigStoreData, TaskLogEvent, TaskRunRecord } from '@shared/types';
+} from "@shared/ipc";
+import type {
+  Account,
+  SettingsData,
+  TaskConfigStoreData,
+  TaskLogEvent,
+  TaskRunRecord,
+} from "@shared/types";
 import {
   MOCK_ACCOUNTS,
   MOCK_TASK_CONFIGS,
@@ -32,7 +38,7 @@ import {
   createMockSettings,
   fillMessage,
   randomInt,
-} from './mock-data';
+} from "./mock-data";
 
 /** 内存日志上限（超出后丢弃最旧的记录） */
 const MAX_LOGS = 500;
@@ -41,9 +47,9 @@ const MAX_RUN_RECORDS = 500;
 
 /** 事件监听器集合（channel -> listener 集合） */
 const listeners: Record<IpcEventChannel, Set<(...args: unknown[]) => void>> = {
-  'task:log': new Set(),
-  'task:status': new Set(),
-  'task:run-record': new Set(),
+  "task:log": new Set(),
+  "task:status": new Set(),
+  "task:run-record": new Set(),
 };
 
 /** 日志事件序号（用于生成 eventId） */
@@ -77,7 +83,7 @@ function delay(ms: number): Promise<void> {
 
 /** 格式化当前时间为日志时间格式 */
 function formatNow(): string {
-  return dayjs().format('YYYY-MM-DD HH:mm:ss');
+  return dayjs().format("YYYY-MM-DD HH:mm:ss");
 }
 
 /** 向订阅者推送事件 */
@@ -96,7 +102,13 @@ function emit<C extends IpcEventChannel>(channel: C, ...args: IpcEventMap[C]): v
  * @param system 是否为系统消息
  * @param detail 详细诊断信息（可选）
  */
-function appendLog(taskKey: string, level: TaskLogEvent['level'], message: string, system?: boolean, detail?: string): void {
+function appendLog(
+  taskKey: string,
+  level: TaskLogEvent["level"],
+  message: string,
+  system?: boolean,
+  detail?: string,
+): void {
   const event: TaskLogEvent = {
     taskKey,
     level,
@@ -107,18 +119,21 @@ function appendLog(taskKey: string, level: TaskLogEvent['level'], message: strin
     ...(detail ? { detail } : {}),
   };
   logs = [...logs, event].slice(-MAX_LOGS);
-  emit('task:log', event);
+  emit("task:log", event);
 }
 
 /** 追加任务执行记录：写入内存并推送 task:run-record 事件 */
 function appendRunRecord(record: TaskRunRecord): void {
   runRecords = [...runRecords, record].slice(-MAX_RUN_RECORDS);
-  emit('task:run-record', record);
+  emit("task:run-record", record);
 }
 
 /** 从演示任务定义中获取任务默认名称 */
 function getTaskName(taskKey: string): string {
-  return MOCK_TASK_DEFINITIONS.find((definition) => definition.taskKey === taskKey)?.defaultName ?? taskKey;
+  return (
+    MOCK_TASK_DEFINITIONS.find((definition) => definition.taskKey === taskKey)?.defaultName ??
+    taskKey
+  );
 }
 
 /**
@@ -134,8 +149,8 @@ function startMockRun(taskKey: string): void {
   const state = { stopped: false, startTime: Date.now() };
   runningTasks.set(taskKey, state);
 
-  emit('task:status', { taskKey, running: true });
-  appendLog(taskKey, 'INFO', `开始执行任务【${taskName}】`, true);
+  emit("task:status", { taskKey, running: true });
+  appendLog(taskKey, "INFO", `开始执行任务【${taskName}】`, true);
 
   const steps = MOCK_TASK_RUN_SCRIPTS[taskKey] ?? [];
 
@@ -145,8 +160,8 @@ function startMockRun(taskKey: string): void {
       return;
     }
     if (index >= steps.length) {
-      appendLog(taskKey, 'INFO', `【${taskName}】执行完成`, true);
-      emit('task:status', { taskKey, running: false });
+      appendLog(taskKey, "INFO", `【${taskName}】执行完成`, true);
+      emit("task:status", { taskKey, running: false });
       appendRunRecord({
         taskKey,
         startTime: state.startTime,
@@ -162,7 +177,7 @@ function startMockRun(taskKey: string): void {
       if (state.stopped) {
         return;
       }
-      appendLog(taskKey, 'INFO', fillMessage(step.message, step.values));
+      appendLog(taskKey, "INFO", fillMessage(step.message, step.values));
       play(index + 1);
     }, delayMs);
   };
@@ -178,8 +193,8 @@ function stopMockRun(taskKey: string): void {
   state.stopped = true;
   runningTasks.delete(taskKey);
 
-  appendLog(taskKey, 'WARN', `【${getTaskName(taskKey)}】已手动停止`, true);
-  emit('task:status', { taskKey, running: false });
+  appendLog(taskKey, "WARN", `【${getTaskName(taskKey)}】已手动停止`, true);
+  emit("task:status", { taskKey, running: false });
   appendRunRecord({
     taskKey,
     startTime: state.startTime,
@@ -192,7 +207,10 @@ function stopMockRun(taskKey: string): void {
 /** 生成随机 Webhook Token（24 字节熵，base64url 编码，与主进程 generateToken 保持一致） */
 function generateWebhookToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 /**
@@ -208,7 +226,12 @@ function generateWebhookToken(): string {
 function applyWebhookSettings(enabled: boolean, host: string, port: number): void {
   if (!enabled) {
     if (webhookRunning) {
-      appendLog('__system__', 'INFO', `Webhook 服务已停止（${webhookRunning.host}:${webhookRunning.port}）`, true);
+      appendLog(
+        "__system__",
+        "INFO",
+        `Webhook 服务已停止（${webhookRunning.host}:${webhookRunning.port}）`,
+        true,
+      );
       webhookRunning = null;
     }
     return;
@@ -217,10 +240,15 @@ function applyWebhookSettings(enabled: boolean, host: string, port: number): voi
     return;
   }
   if (webhookRunning) {
-    appendLog('__system__', 'INFO', `Webhook 服务已停止（${webhookRunning.host}:${webhookRunning.port}）`, true);
+    appendLog(
+      "__system__",
+      "INFO",
+      `Webhook 服务已停止（${webhookRunning.host}:${webhookRunning.port}）`,
+      true,
+    );
   }
   webhookRunning = { host, port };
-  appendLog('__system__', 'INFO', `Webhook 服务已启动：http://${host}:${port}`, true);
+  appendLog("__system__", "INFO", `Webhook 服务已启动：http://${host}:${port}`, true);
 }
 
 /** 创建演示账号（以输入的用户名登录成功） */
@@ -229,8 +257,8 @@ function createAccount(username: string): Account {
     id: `mock-account-${crypto.randomUUID()}`,
     username,
     userId: null,
-    groups: ['*', 'user'],
-    rights: ['read', 'edit', 'writeapi'],
+    groups: ["*", "user"],
+    rights: ["read", "edit", "writeapi"],
     displayname: username,
     displaytag: null,
     loggedIn: true,
@@ -239,48 +267,48 @@ function createAccount(username: string): Account {
 
 /** 各 invoke 通道的模拟处理器（键与返回值严格对应 IpcInvokeMap 契约） */
 const invokeHandlers = {
-  'settings:get': () => settings,
+  "settings:get": () => settings,
   // 设置仅当前会话生效，刷新后重置为演示默认值
-  'settings:patch': (data: Partial<SettingsData>) => {
+  "settings:patch": (data: Partial<SettingsData>) => {
     settings = { ...settings, ...data };
     // Webhook 开关/地址/端口变化时模拟服务增量重启，生命周期日志与主进程 webhook-server 一致
-    if ('webhookEnabled' in data || 'webhookHost' in data || 'webhookPort' in data) {
+    if ("webhookEnabled" in data || "webhookHost" in data || "webhookPort" in data) {
       applyWebhookSettings(settings.webhookEnabled, settings.webhookHost, settings.webhookPort);
     }
   },
-  'settings:open-dir': () => '（网页演示模式：本地存储目录不可用）',
-  'settings:select-image': () => null,
-  'settings:preview-image': (filePath: string) => {
+  "settings:open-dir": () => "（网页演示模式：本地存储目录不可用）",
+  "settings:select-image": () => null,
+  "settings:preview-image": (filePath: string) => {
     if (/^(data:|https?:|\/)/.test(filePath)) {
-      window.open(filePath, '_blank', 'noopener,noreferrer');
+      window.open(filePath, "_blank", "noopener,noreferrer");
     }
   },
 
-  'task-config:get': () => taskConfig,
+  "task-config:get": () => taskConfig,
   // 任务调度配置仅当前会话生效，刷新后重置为演示默认配置
-  'task-config:set': (data: TaskConfigStoreData) => {
+  "task-config:set": (data: TaskConfigStoreData) => {
     taskConfig = data;
   },
-  'task-runs:get': () => runRecords,
-  'task:definitions': () => MOCK_TASK_DEFINITIONS,
-  'task:run': (task: { taskKey: string }) => {
+  "task-runs:get": () => runRecords,
+  "task:definitions": () => MOCK_TASK_DEFINITIONS,
+  "task:run": (task: { taskKey: string }) => {
     if (runningTasks.has(task.taskKey)) {
-      return { success: false, error: '任务正在运行中' } as const;
+      return { success: false, error: "任务正在运行中" } as const;
     }
     startMockRun(task.taskKey);
     return { success: true } as const;
   },
-  'task:stop': (taskKey: string) => stopMockRun(taskKey),
-  'task:running': () => [...runningTasks.keys()],
-  'tasks:check-missed': () => [],
-  'log:load': () => logs,
-  'log:renderer-error': (payload: { message?: string; detail?: string }) => {
-    appendLog('__system__', 'ERROR', payload.message ?? '未知错误', true, payload.detail);
+  "task:stop": (taskKey: string) => stopMockRun(taskKey),
+  "task:running": () => [...runningTasks.keys()],
+  "tasks:check-missed": () => [],
+  "log:load": () => logs,
+  "log:renderer-error": (payload: { message?: string; detail?: string }) => {
+    appendLog("__system__", "ERROR", payload.message ?? "未知错误", true, payload.detail);
   },
 
-  'accounts:list': () => accounts,
+  "accounts:list": () => accounts,
   // 演示模式固定账号，UI 无添加入口（__WEB_DEMO__）；实现保留以维持 IPC 契约完整
-  'accounts:add': async (credentials: { username: string; password: string }) => {
+  "accounts:add": async (credentials: { username: string; password: string }) => {
     // 模拟登录请求耗时，演示模式下任何用户名密码均登录成功
     await delay(randomInt(600, 1200));
     void credentials.password;
@@ -289,11 +317,11 @@ const invokeHandlers = {
     return info;
   },
   // 删除仅当前会话生效，刷新后恢复默认演示账号
-  'accounts:remove': (accountId: string) => {
+  "accounts:remove": (accountId: string) => {
     accounts = accounts.filter((account) => account.id !== accountId);
   },
   // 默认账号切换仅当前会话生效，刷新后恢复 BearBot
-  'accounts:set-default': (accountId: string) => {
+  "accounts:set-default": (accountId: string) => {
     const idx = accounts.findIndex((account) => account.id === accountId);
     if (idx > 0) {
       const next = [...accounts];
@@ -304,13 +332,15 @@ const invokeHandlers = {
   },
 
   // 演示模式不启动真实 HTTP 服务，仅生成 Token 并同步内存设置（刷新后重置为空）
-  'webhook:regenerate-token': () => {
+  "webhook:regenerate-token": () => {
     const token = generateWebhookToken();
     settings = { ...settings, webhookToken: token };
     return token;
   },
 } as const satisfies {
-  [C in IpcInvokeChannel]: (...args: IpcInvokeArgs<C>) => IpcInvokeResult<C> | Promise<IpcInvokeResult<C>>;
+  [C in IpcInvokeChannel]: (
+    ...args: IpcInvokeArgs<C>
+  ) => IpcInvokeResult<C> | Promise<IpcInvokeResult<C>>;
 };
 
 /**
@@ -336,7 +366,7 @@ export function installIpcMock(): void {
       // 处理器同步执行，保证并发调用的处理顺序与真实 IPC 的消息派发顺序一致（仅响应附带随机往返延迟）；
       // 预览必须在原始点击调用栈内打开窗口，否则浏览器会拦截异步弹窗。
       const result = handler(...args);
-      if (channel !== 'settings:preview-image') {
+      if (channel !== "settings:preview-image") {
         await delay(randomInt(100, 300));
       }
       return result;
@@ -344,5 +374,5 @@ export function installIpcMock(): void {
   };
 
   window.ipcRenderer = api;
-  appendLog('__system__', 'INFO', '网页演示模式：所有数据均为前端模拟，不产生真实请求', true);
+  appendLog("__system__", "INFO", "网页演示模式：所有数据均为前端模拟，不产生真实请求", true);
 }

@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { Progress, Table, type TableColumnsType } from 'antd';
-import type { TaskRunRecord } from '@shared/types';
-import { useTaskStore } from '@/stores/task-store';
-import { aggregateTaskRunStats, type StatsRange, type TaskStatItem } from '@/lib/task';
+import { useMemo } from "react";
+import { Progress, Table, type TableColumnsType } from "antd";
+import type { TaskRunRecord } from "@shared/types";
+import { useTaskStore } from "@/stores/task-store";
+import { aggregateTaskRunStats, type StatsRange, type TaskStatItem } from "@/lib/task";
 
 /** 任务执行统计表格属性 */
 interface TaskStatsTableProps {
@@ -16,70 +16,66 @@ interface TaskStatsTableProps {
 function getRateColor(rate: number): string {
   const percent = rate * 100;
   if (percent >= 80) {
-    return '#52c41a';
+    return "#52c41a";
   }
   if (percent < 50) {
-    return '#ff4d4f';
+    return "#ff4d4f";
   }
-  return '#faad14';
+  return "#faad14";
 }
 
 /** 任务执行统计表格列定义 */
 const COLUMNS: TableColumnsType<TaskStatItem> = [
   {
-    title: '任务',
-    dataIndex: 'name',
-    key: 'name',
+    title: "任务",
+    dataIndex: "name",
+    key: "name",
     ellipsis: true,
   },
   {
-    title: '次数',
-    dataIndex: 'total',
-    key: 'total',
+    title: "次数",
+    dataIndex: "total",
+    key: "total",
     width: 80,
-    align: 'center',
+    align: "center",
     sorter: (a, b) => a.total - b.total,
-    defaultSortOrder: 'descend',
+    defaultSortOrder: "descend",
   },
   {
-    title: '成功',
-    dataIndex: 'success',
-    key: 'success',
+    title: "成功",
+    dataIndex: "success",
+    key: "success",
     width: 70,
-    align: 'center',
+    align: "center",
     sorter: (a, b) => a.success - b.success,
-    render: (v: number) => <span className='text-green-600'>{v}</span>,
+    render: (v: number) => <span className="text-green-600">{v}</span>,
   },
   {
-    title: '失败',
-    dataIndex: 'failed',
-    key: 'failed',
+    title: "失败",
+    dataIndex: "failed",
+    key: "failed",
     width: 70,
-    align: 'center',
+    align: "center",
     sorter: (a, b) => a.failed - b.failed,
-    render: (v: number) => <span className='text-red-500'>{v}</span>,
+    render: (v: number) => <span className="text-red-500">{v}</span>,
   },
   {
-    title: '中止',
-    dataIndex: 'aborted',
-    key: 'aborted',
+    title: "中止",
+    dataIndex: "aborted",
+    key: "aborted",
     width: 70,
-    align: 'center',
+    align: "center",
     sorter: (a, b) => a.aborted - b.aborted,
-    render: (v: number) => <span className='text-gray-400'>{v}</span>,
+    render: (v: number) => <span className="text-gray-400">{v}</span>,
   },
   {
-    title: '成功率',
-    dataIndex: 'successRate',
-    key: 'successRate',
+    title: "成功率",
+    dataIndex: "successRate",
+    key: "successRate",
     width: 110,
     sorter: (a, b) => a.successRate - b.successRate,
     render: (v: number) => (
-      <Progress
-        percent={Math.round(v * 100)}
-        size='small'
-        strokeColor={getRateColor(v)}
-      />
+      <Progress percent={Math.round(v * 100)} size="small" strokeColor={getRateColor(v)} />
     ),
   },
 ];
@@ -110,11 +106,11 @@ export default function TaskStatsTable({ records, range }: TaskStatsTableProps) 
     <Table
       dataSource={items}
       columns={COLUMNS}
-      rowKey='taskKey'
-      size='small'
+      rowKey="taskKey"
+      size="small"
       pagination={false}
       scroll={{ y: 240 }}
-      locale={{ emptyText: '暂无执行记录' }}
+      locale={{ emptyText: "暂无执行记录" }}
     />
   );
 }

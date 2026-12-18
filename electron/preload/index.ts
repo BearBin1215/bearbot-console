@@ -1,4 +1,4 @@
-import { ipcRenderer, contextBridge, type IpcRendererEvent } from 'electron';
+import { ipcRenderer, contextBridge, type IpcRendererEvent } from "electron";
 import {
   IPC_EVENT_CHANNELS,
   IPC_INVOKE_CHANNELS,
@@ -9,7 +9,7 @@ import {
   type IpcInvokeChannel,
   type IpcInvokeResult,
   type IpcRendererApi,
-} from '@shared/ipc';
+} from "@shared/ipc";
 
 /** 判断通道是否在调用白名单中 */
 function isInvokeChannel(channel: string): channel is IpcInvokeChannel {
@@ -30,7 +30,7 @@ function on<C extends IpcEventChannel>(
     throw new Error(`IPC channel not allowed: ${channel}`);
   }
   const wrapped = (_event: IpcRendererEvent, ...args: unknown[]) => {
-    listener(...args as IpcEventMap[C]);
+    listener(...(args as IpcEventMap[C]));
   };
   ipcRenderer.on(channel, wrapped);
   return () => ipcRenderer.off(channel, wrapped);
@@ -50,4 +50,4 @@ function invoke<C extends IpcInvokeChannel>(
 
 // 向渲染进程暴露可订阅事件和可调用方法
 const api: IpcRendererApi = { on, invoke };
-contextBridge.exposeInMainWorld('ipcRenderer', api);
+contextBridge.exposeInMainWorld("ipcRenderer", api);

@@ -1,5 +1,5 @@
-import { Modal, Input, Button, Form, App } from 'antd';
-import { useAccountStore } from '@/stores/account-store';
+import { Modal, Input, Button, Form, App } from "antd";
+import { useAccountStore } from "@/stores/account-store";
 
 interface LoginDialogProps {
   open: boolean;
@@ -19,31 +19,28 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
     try {
       const values = await form.validateFields();
       await addAccount(values.username, values.password);
-      message.success(hasAccount ? '账号添加成功' : '登录成功');
+      message.success(hasAccount ? "账号添加成功" : "登录成功");
       onClose();
       form.resetFields();
     } catch (error) {
       if ((error as { errorFields?: unknown }).errorFields) {
         return;
       }
-      message.error((error as Error).message || '登录失败');
+      message.error((error as Error).message || "登录失败");
     }
   };
 
   return (
     <Modal
-      title={hasAccount ? '添加账号' : '登录'}
+      title={hasAccount ? "添加账号" : "登录"}
       open={open}
       onCancel={onClose}
       footer={[
-        <Button key='cancel' onClick={onClose}>取消</Button>,
-        <Button
-          key='login'
-          type='primary'
-          loading={loading}
-          onClick={handleLogin}
-        >
-          {hasAccount ? '添加账号' : '登录'}
+        <Button key="cancel" onClick={onClose}>
+          取消
+        </Button>,
+        <Button key="login" type="primary" loading={loading} onClick={handleLogin}>
+          {hasAccount ? "添加账号" : "登录"}
         </Button>,
       ]}
     >
@@ -55,16 +52,16 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
         onFinish={handleLogin}
       >
         <Form.Item
-          className='mb-3!'
-          label='用户名'
-          name='username'
-          validateTrigger={['onBlur']}
+          className="mb-3!"
+          label="用户名"
+          name="username"
+          validateTrigger={["onBlur"]}
           rules={[
-            { required: true, message: '请输入用户名' },
+            { required: true, message: "请输入用户名" },
             {
               validator: (_, value) =>
                 value && accounts.some((a) => a.username === value)
-                  ? Promise.reject('该账号已登录')
+                  ? Promise.reject("该账号已登录")
                   : Promise.resolve(),
             },
           ]}
@@ -72,10 +69,10 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
           <Input />
         </Form.Item>
         <Form.Item
-          className='mb-3!'
-          label='密码'
-          name='password'
-          rules={[{ required: true, message: '请输入密码' }]}
+          className="mb-3!"
+          label="密码"
+          name="password"
+          rules={[{ required: true, message: "请输入密码" }]}
         >
           <Input.Password onPressEnter={handleLogin} />
         </Form.Item>

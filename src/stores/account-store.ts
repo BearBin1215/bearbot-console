@@ -1,5 +1,5 @@
-import { create } from 'zustand';
-import type { Account } from '@shared/types';
+import { create } from "zustand";
+import type { Account } from "@shared/types";
 
 interface AccountStore {
   /** 已登录/已保存的账号列表（有序，首项为默认账号） */
@@ -35,14 +35,14 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
   loading: false,
 
   loadAccounts: async () => {
-    const list = await window.ipcRenderer.invoke('accounts:list');
+    const list = await window.ipcRenderer.invoke("accounts:list");
     set({ accounts: list ?? [], loaded: true });
   },
 
   addAccount: async (username, password) => {
     set({ loading: true });
     try {
-      const info = await window.ipcRenderer.invoke('accounts:add', { username, password });
+      const info = await window.ipcRenderer.invoke("accounts:add", { username, password });
       set({ accounts: upsertAccount(get().accounts, info), loading: false });
     } catch (error) {
       set({ loading: false });
@@ -51,12 +51,12 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
   },
 
   removeAccount: async (accountId) => {
-    await window.ipcRenderer.invoke('accounts:remove', accountId);
+    await window.ipcRenderer.invoke("accounts:remove", accountId);
     set({ accounts: get().accounts.filter((a) => a.id !== accountId) });
   },
 
   setDefaultAccount: async (accountId) => {
-    await window.ipcRenderer.invoke('accounts:set-default', accountId);
+    await window.ipcRenderer.invoke("accounts:set-default", accountId);
     const accounts = get().accounts;
     const idx = accounts.findIndex((a) => a.id === accountId);
     if (idx <= 0) {

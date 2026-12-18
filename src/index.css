@@ -3,7 +3,6 @@
 @import "tailwindcss";
 
 @layer base {
-
   html,
   body,
   #root {
@@ -32,7 +31,7 @@
   }
 
   ::-webkit-scrollbar-track:hover {
-    background: rgba(0, 0, 0, 7%)
+    background: rgba(0, 0, 0, 7%);
   }
 
   ::-webkit-scrollbar-thumb {
@@ -42,7 +41,7 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(0, 0, 0, 0.20);
+    background-color: rgba(0, 0, 0, 0.2);
   }
 
   ::-webkit-scrollbar-thumb:active {
@@ -52,7 +51,6 @@
 
 /* 自定义工具类 */
 @layer utilities {
-
   .text-secondary {
     color: var(--ant-color-text-secondary);
   }
