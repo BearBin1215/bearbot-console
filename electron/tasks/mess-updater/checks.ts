@@ -422,6 +422,17 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
     }
   };
 
+  /** 检查 lj 模板疑似多余的参数 */
+  const ljTemplateParam: PageCheck = (text, _categories, title) => {
+    const match = text.match(/\{\{lj\|[^\n\x5B\x5D{}|]*\|/);
+    if (match) {
+      messOutput.addPageToList("lj模板参数错误", [
+        title,
+        `<code><nowiki>${match[0]}</nowiki></code>`,
+      ]);
+    }
+  };
+
   return [
     pipeInDisambig,
     wrapDetector,
@@ -440,6 +451,7 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
     duplicateBirthday,
     isolatedKatakana,
     redundantZeroShared(messOutput),
+    ljTemplateParam,
   ];
 }
 
