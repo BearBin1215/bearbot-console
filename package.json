@@ -60,7 +60,7 @@
     "tailwindcss": "^4.3.5",
     "types-mediawiki-params": "^1.0.0",
     "types-mediawiki-response": "^1.4.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.0",
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-electron": "^1.2.0",
