@@ -3,6 +3,22 @@ import { MessOutput } from "./output";
 /** 检查函数签名：接收页面源代码、分类列表、标题，将检查结果写入 MessOutput */
 type PageCheck = (text: string, categories: string[], title: string) => void;
 
+/** 将源码片段转义并包装为安全的 wikitext code 标签 */
+function formatWikitextCode(text: string): string {
+  const escaped = text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("{", "&#123;")
+    .replaceAll("}", "&#125;")
+    .replaceAll("[", "&#91;")
+    .replaceAll("]", "&#93;")
+    .replaceAll("|", "&#124;")
+    .replaceAll("'", "&#39;")
+    .replaceAll("~", "&#126;");
+  return `<code>${escaped}</code>`;
+}
+
 /** 创建检查函数所需的上下文 */
 interface CheckContext {
   /** 检查结果输出器 */
@@ -172,13 +188,13 @@ function redundantPipeShared(messOutput: MessOutput): PageCheck {
     if (normal) {
       messOutput.addPageToList("<nowiki>[[ABC|ABC]]</nowiki>", [
         title,
-        `<code><nowiki>${normal[0]}</nowiki></code>`,
+        formatWikitextCode(normal[0]),
       ]);
     }
     if (escape) {
       messOutput.addPageToList("<nowiki>|ABC{{!}}ABC</nowiki>", [
         title,
-        `<code><nowiki>${escape[0]}</nowiki></code>`,
+        formatWikitextCode(escape[0]),
       ]);
     }
   };
@@ -191,7 +207,7 @@ function redundantZeroShared(messOutput: MessOutput): PageCheck {
     if (matches) {
       messOutput.addPageToList("冗余<nowiki>{{0}}</nowiki>", [
         title,
-        `<code><nowiki>${matches[0]}</nowiki></code>`,
+        formatWikitextCode(matches[0]),
       ]);
     }
   };
@@ -212,7 +228,7 @@ function deprecatedTagsShared(messOutput: MessOutput): PageCheck {
       const match = text.match(regex);
       if (match) {
         if (tag === "font") {
-          messOutput.addPageToList(tag, [title, `<code><nowiki>${match[0]}</nowiki></code>`]);
+          messOutput.addPageToList(tag, [title, formatWikitextCode(match[0])]);
         } else {
           messOutput.addPageToList(tag, title);
         }
@@ -238,12 +254,12 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
       if (prefix) {
         messOutput.addPageToList("后缀", [
           title,
-          `<code><nowiki>${prefix[0].replaceAll("—", "")}</nowiki></code>`,
+          formatWikitextCode(prefix[0].replaceAll("—", "")),
         ]);
       } else if (suffix) {
         messOutput.addPageToList("前缀", [
           title,
-          `<code><nowiki>${suffix[0].replaceAll("—", "")}</nowiki></code>`,
+          formatWikitextCode(suffix[0].replaceAll("—", "")),
         ]);
       }
     }
@@ -389,10 +405,7 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
       const katakanaInFragment = fragment.match(/[\u30A0-\u30FF]/g);
       if (katakanaInFragment && katakanaInFragment.length === 1) {
         const context = fragment.replace(/\n/g, " ");
-        messOutput.addPageToList("单独出现的ヘ和リ", [
-          title,
-          `<code><nowiki>${context}</nowiki></code>`,
-        ]);
+        messOutput.addPageToList("单独出现的ヘ和リ", [title, formatWikitextCode(context)]);
         break;
       }
     }
@@ -404,10 +417,7 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
       /\|多位(配音|声优) *= *\{\{cate\|[^{}|]+\|[^{}[\]\n]+[^色{}[\]\n](\}\}|\|)/gi,
     );
     if (match) {
-      messOutput.addPageToList("旧声优分类格式", [
-        title,
-        `<code><nowiki>${match[0]}</nowiki></code>`,
-      ]);
+      messOutput.addPageToList("旧声优分类格式", [title, formatWikitextCode(match[0])]);
     }
   };
 
@@ -415,21 +425,17 @@ export function createMainChecks(ctx: CheckContext): PageCheck[] {
   const httpColon: PageCheck = (text, _categories, title) => {
     const http = text.match(/[^/]https?(\/\/|:\/[a-zA-Z0-9])/gi);
     if (http) {
-      messOutput.addPageToList("http(s)少冒号或斜杠", [
-        title,
-        `<code><nowiki>${http[0]}</nowiki></code>`,
-      ]);
+      messOutput.addPageToList("http(s)少冒号或斜杠", [title, formatWikitextCode(http[0])]);
     }
   };
 
   /** 检查 lj 模板疑似多余的参数 */
   const ljTemplateParam: PageCheck = (text, _categories, title) => {
-    const match = text.match(/\{\{lj\|[^\n\x5B\x5D{}|]*\|/);
+    const match = text.match(
+      /\{\{lj\|[^\n\x5B\x5D{}|]*\|(?=[^\n\x5B\x5D{}|]*[^\s\x5B\x5D{}|])[^\n\x5B\x5D{}|]*(?:\||\}\}|(?=\n|$))/,
+    );
     if (match) {
-      messOutput.addPageToList("lj模板参数错误", [
-        title,
-        `<code><nowiki>${match[0]}</nowiki></code>`,
-      ]);
+      messOutput.addPageToList("lj模板参数错误", [title, formatWikitextCode(match[0])]);
     }
   };
 
@@ -504,10 +510,10 @@ export function createTemplateChecks(ctx: CheckContext): PageCheck[] {
     const left = text.match(/([^\]\n]+\]\]|[^}\n]+\}\})•/);
     const right = text.match(/•(\[\[[^\]\n]+|\{\{[^}\n]+)/);
     if (left) {
-      messOutput.addPageToList("左侧缺少", [title, `<code><nowiki>${left[0]}</nowiki></code>`]);
+      messOutput.addPageToList("左侧缺少", [title, formatWikitextCode(left[0])]);
     }
     if (right) {
-      messOutput.addPageToList("右侧缺少", [title, `<code><nowiki>${right[0]}</nowiki></code>`]);
+      messOutput.addPageToList("右侧缺少", [title, formatWikitextCode(right[0])]);
     }
   };
 
@@ -529,10 +535,7 @@ export function createTemplateChecks(ctx: CheckContext): PageCheck[] {
           .trim()
           .toLowerCase() !== title.replace("Template:", "").toLowerCase()
       ) {
-        messOutput.addPageToList("大家族name参数有误", [
-          title,
-          `<code><nowiki>${match}</nowiki></code>`,
-        ]);
+        messOutput.addPageToList("大家族name参数有误", [title, formatWikitextCode(match)]);
         return;
       }
     }

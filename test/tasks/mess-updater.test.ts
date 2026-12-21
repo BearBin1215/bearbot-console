@@ -716,3 +716,42 @@ describe("单独出现的ヘ和リ", () => {
     expect(data.单独出现的ヘ和リ).toHaveLength(expected ? 1 : 0);
   });
 });
+
+// 测试 lj 模板参数错误的代码片段不会破坏报告页的 wikitext 结构
+describe("lj模板参数错误", () => {
+  it("片段包含 nowiki 标签时转义显示内容", () => {
+    const data: PageData = { lj模板参数错误: [] };
+    const output = new MessOutput(data);
+    const checks = createMainChecks({ messOutput: output, topTipTemplates: [] });
+    const text = "{{lj|a<nowiki>| b\nc";
+
+    for (const check of checks) {
+      check(text, [], "测试页");
+    }
+
+    expect(data["lj模板参数错误"]).toEqual([
+      ["测试页", "<code>&#123;&#123;lj&#124;a&lt;nowiki&gt;&#124; b</code>"],
+    ]);
+    expect(output.wikitext).toContain("&lt;nowiki&gt;");
+    expect(output.wikitext).not.toContain("<nowiki>");
+  });
+
+  it("其他检查命中的源码片段也使用安全格式", () => {
+    const data: PageData = { 旧声优分类格式: [] };
+    const output = new MessOutput(data);
+    const checks = createMainChecks({ messOutput: output, topTipTemplates: [] });
+    const text = "|多位配音={{cate|a|b<nowiki>}}";
+
+    for (const check of checks) {
+      check(text, [], "测试页");
+    }
+
+    expect(data.旧声优分类格式).toEqual([
+      [
+        "测试页",
+        "<code>&#124;多位配音=&#123;&#123;cate&#124;a&#124;b&lt;nowiki&gt;&#125;&#125;</code>",
+      ],
+    ]);
+    expect(output.wikitext).not.toContain("<nowiki>");
+  });
+});
